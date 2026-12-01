@@ -4,7 +4,7 @@ import { UpdateCarismaDto } from './dto/update-carisma.dto.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { PrismaService } from 'src/prisma.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
-import { CARISMA_IDS_ENUM, TIPO_CARISMA_ENUM } from 'src/commons/enums/enums.js';
+import { TIPO_CARISMA_ENUM } from 'src/commons/enums/enums.js';
 import { PessoaService } from 'src/pessoa/pessoa.service.js';
 import { CreateCarismaDaPessoaDto } from './dto/create-carisma-da-pessoa.dto.js';
 import { Pessoa } from 'neocatecumenal';
@@ -29,6 +29,21 @@ export class CarismaService extends BaseService {
         casalAndaJunto: createCarismaDto.casalAndaJunto || false,
         cadastradoPorId: userId ?? null,
         atualizadoPorId: userId ?? null,
+      },
+    });
+  }
+
+  findAll() {
+    this.validateReadAbility('carisma');
+    return this.prisma.carisma.findMany({
+      select: {
+        id: true,
+        descricao: true,
+        tipo: true,
+        casalAndaJunto: true,
+      },
+      orderBy: {
+        descricao: 'asc',
       },
     });
   }
@@ -180,17 +195,29 @@ export class CarismaService extends BaseService {
   }
 
   async findAllPessoaComCarismaParaEquipe() {
-    // IDs dos carismas que formam a equipe especializada
-    const carismaId = [
-      CARISMA_IDS_ENUM.CATEQUISTA,
-      CARISMA_IDS_ENUM.FAMILIA_MISSAO,
-      CARISMA_IDS_ENUM.FAMILIA_ITINERANTE,
-      CARISMA_IDS_ENUM.POS_CRISMA,
+    const descricoesCarismaEquipe = [
+      'catequista',
+      'familia em missao',
+      'familia itinerante',
+      'pos crisma',
     ];
 
     try {
+      const carismaIds = (await this.findAll())
+        .filter(({ descricao }) => {
+          const descricaoNormalizada = descricao
+            .normalize('NFD')
+            .replace(/\p{Diacritic}/gu, '')
+            .toLowerCase();
+
+          return descricoesCarismaEquipe.some((descricaoAlvo) =>
+            descricaoNormalizada.includes(descricaoAlvo),
+          );
+        })
+        .map(({ id }) => id);
+
       const pessoasCarisma = await this.prisma.pessoaCarisma.findMany({
-        where: { carismaId: { in: carismaId } },
+        where: { carismaId: { in: carismaIds } },
         include: {
           carisma: true,
           pessoa: true,
@@ -223,7 +250,7 @@ export class CarismaService extends BaseService {
       return result;
     } catch (error) {
       this.logger.error(
-        `Erro ao buscar pessoas do carisma ${carismaId}:`,
+        'Erro ao buscar pessoas dos carismas da equipe especializada:',
         (error as Error).message,
       );
       throw error;
@@ -256,21 +283,6 @@ export class CarismaService extends BaseService {
       );
       throw error;
     }
-  }
-
-  findAll() {
-    this.validateReadAbility('carisma');
-    return this.prisma.carisma.findMany({
-      select: {
-        id: true,
-        descricao: true,
-        tipo: true,
-        casalAndaJunto: true,
-      },
-      orderBy: {
-        descricao: 'asc',
-      },
-    });
   }
 
   findOne(id: number) {

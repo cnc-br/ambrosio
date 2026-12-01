@@ -2,6 +2,38 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CarismaService } from './carisma.service.js';
 
 describe('CarismaService', () => {
+  describe('findAllPessoaComCarismaParaEquipe', () => {
+    it('usa os IDs dos carismas encontrados pelas descrições no banco', async () => {
+      const prisma = {
+        carisma: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 41, descricao: 'Catequistas' },
+            { id: 42, descricao: 'Família em Missão' },
+            { id: 43, descricao: 'Familia Itinerante' },
+            { id: 44, descricao: 'Pós Crisma' },
+            { id: 45, descricao: 'Outro carisma' },
+          ]),
+        },
+        pessoaCarisma: {
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+      };
+      const service = new CarismaService(
+        prisma as never,
+        { findOne: vi.fn() } as never,
+        { ability: { can: vi.fn(() => true) } } as never,
+      );
+
+      await service.findAllPessoaComCarismaParaEquipe();
+
+      expect(prisma.pessoaCarisma.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { carismaId: { in: [41, 42, 43, 44] } },
+        }),
+      );
+    });
+  });
+
   describe('addCarismaToPessoa', () => {
     let service: CarismaService;
     let prisma: {
