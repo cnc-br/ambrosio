@@ -121,18 +121,16 @@ export class ComunidadeService extends BaseService {
     );
   }
 
-  async findByPessoaId(pessoaId: number): Promise<number | null> {
+  /**
+   * Comunidades em que a pessoa possui vínculo ativo (sem data de saída).
+   */
+  async findComunidadesAtivasPorPessoaId(pessoaId: number): Promise<number[]> {
     this.validateReadAbility('comunidade');
-    const comunidades = await this.prisma.comunidade.findMany({
-      where: {
-        comunidadePessoas: {
-          some: {
-            pessoaId,
-          },
-        },
-      },
+    const vinculos = await this.prisma.comunidadePessoa.findMany({
+      where: { pessoaId, dataSaida: null },
+      select: { comunidadeId: true },
     });
-    return comunidades.length > 0 ? comunidades[0].id : null;
+    return vinculos.map((vinculo) => vinculo.comunidadeId);
   }
 
   async findOne(id: number): Promise<Comunidade> {

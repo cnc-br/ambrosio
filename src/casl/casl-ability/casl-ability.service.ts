@@ -103,10 +103,16 @@ const etapaDe = (paroquia: PrismaQuery): PrismaQuery => ({
 });
 
 /**
- * Atualização de pessoa permitida quando ela não tem vínculo ativo com
- * comunidade ou quando ao menos um vínculo ativo está no escopo do usuário.
+ * Pessoas alcançadas pelo escopo de paróquia: as que ainda não têm vínculo
+ * ativo com comunidade (paróquia desconhecida) ou as que têm ao menos um
+ * vínculo ativo em comunidade do escopo do usuário.
+ *
+ * Pessoas sem vínculo ativo entram no escopo porque não é possível afirmar
+ * que estão fora dele; é o mesmo critério usado para atualização de pessoa.
  */
-const pessoaUpdateDe = (paroquia: PrismaQuery): PrismaQuery => ({
+export const pessoaNoEscopoDeParoquia = (
+  paroquia: PrismaQuery,
+): PrismaQuery => ({
   OR: [
     {
       comunidadePessoas: { none: { dataSaida: null } },
@@ -128,7 +134,7 @@ const escopoPorParoquia = (user: SecretariaUser): EscopoSecretaria => {
     paroquia,
     comunidade: comunidadeDe(paroquia),
     etapa: etapaDe(paroquia),
-    pessoaUpdate: pessoaUpdateDe(paroquia),
+    pessoaUpdate: pessoaNoEscopoDeParoquia(paroquia),
   };
 };
 
@@ -138,7 +144,7 @@ const escopoPorRegiao = (user: SecretariaUser): EscopoSecretaria => {
     paroquia,
     comunidade: comunidadeDe(paroquia),
     etapa: etapaDe(paroquia),
-    pessoaUpdate: pessoaUpdateDe(paroquia),
+    pessoaUpdate: pessoaNoEscopoDeParoquia(paroquia),
   };
 };
 

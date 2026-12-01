@@ -6,7 +6,10 @@ import { SEXO_ENUM } from 'src/commons/enums/enums.js';
 import { Prisma } from 'src/prisma/generated-client.js';
 import { CreateCasalDto } from '../dto/create-casal.dto.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
-import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
+import {
+  CaslAbilityService,
+  pessoaNoEscopoDeParoquia,
+} from 'src/casl/casl-ability/casl-ability.service.js';
 import { serializePessoasListResponse } from '../pessoa.serializer.js';
 import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
 import { PessoaService } from '../pessoa.service.js';
@@ -72,6 +75,12 @@ export class CasalService extends BaseService {
       );
     }
 
+    const [comunidadesPessoa, comunidadesConjugue] = await Promise.all([
+      this.comunidadeService.findComunidadesAtivasPorPessoaId(pessoa.id),
+      this.comunidadeService.findComunidadesAtivasPorPessoaId(conjugue.id),
+    ]);
+    this.validarMesmaComunidade(comunidadesPessoa, comunidadesConjugue);
+
     const casal = await this.pessoaCasalRepository.create({
       pessoaMaridoId,
       pessoaMulherId,
@@ -79,7 +88,12 @@ export class CasalService extends BaseService {
       atualizadoPorId: userId ?? null,
     });
 
-    await this.juntarCasalNaMesmaComunidade(conjugue.id, pessoa.id);
+    await this.juntarCasalNaMesmaComunidade(
+      pessoa.id,
+      conjugue.id,
+      comunidadesPessoa,
+      comunidadesConjugue,
+    );
     return casal;
   }
 
@@ -99,24 +113,15 @@ export class CasalService extends BaseService {
 
     const externalIds = externalPessoas.map((pessoa) => pessoa.externalId);
 
-    // Projeção única do escopo de paróquia do perfil (paróquias do usuário ou
-    // paróquias dos setores vinculados), mantendo `ADMIN` irrestrito.
+    // Escopo de pessoas do perfil: paróquias do usuário (ou paróquias dos
+    // setores das regiões vinculadas) somadas às pessoas sem vínculo ativo
+    // com comunidade, cuja paróquia é desconhecida. `ADMIN` fica irrestrito.
     const { ability } = this.abilityService;
-    const paroquiaScope = ability.can('manage', 'all')
+    const escopoPessoa: Prisma.pessoaWhereInput = ability.can('manage', 'all')
       ? {}
-      : accessibleBy(ability, 'read').paroquia;
-    const escopoParoquia: Prisma.pessoaWhereInput = {
-      comunidadePessoas: {
-        some: {
-          dataSaida: null,
-          comunidade: {
-            is: {
-              paroquia: { is: paroquiaScope },
-            },
-          },
-        },
-      },
-    };
+      : (pessoaNoEscopoDeParoquia(
+          accessibleBy(ability, 'read').paroquia,
+        ) as Prisma.pessoaWhereInput);
 
     const pessoas = await this.pessoaRepository.findManyElegiveisCasal({
       where: {
@@ -134,29 +139,63 @@ export class CasalService extends BaseService {
               none: {},
             },
           },
-          escopoParoquia,
+          escopoPessoa,
         ],
       },
     });
-
     return serializePessoasListResponse(pessoas, externalPessoas, undefined);
   }
 
-  private async juntarCasalNaMesmaComunidade(
-    conjugueId: number,
-    pessoaId: number,
+  /**
+   * Só permite unir pessoas que compartilham ao menos uma comunidade ativa.
+   * Pessoas sem comunidade não conflitam: serão vinculadas à comunidade do
+   * cônjuge em `juntarCasalNaMesmaComunidade`.
+   */
+  private validarMesmaComunidade(
+    comunidadesPessoa: number[],
+    comunidadesConjugue: number[],
   ) {
-    const comunidadeConjugueId =
-      await this.comunidadeService.findByPessoaId(conjugueId);
-    if (comunidadeConjugueId) {
-      this.logger.log(
-        `Adicionando pessoa ID ${pessoaId} à comunidade ID ${comunidadeConjugueId} do conjugue ID ${conjugueId}`,
-      );
-      await this.comunidadeService.adicionarPessoa(
-        comunidadeConjugueId,
-        pessoaId,
+    if (comunidadesPessoa.length === 0 || comunidadesConjugue.length === 0) {
+      return;
+    }
+
+    const compartilhamComunidade = comunidadesPessoa.some((comunidadeId) =>
+      comunidadesConjugue.includes(comunidadeId),
+    );
+
+    if (!compartilhamComunidade) {
+      throw new HttpException(
+        'Não é possível unir o casal: as pessoas estão em comunidades diferentes.',
+        400,
       );
     }
+  }
+
+  private async juntarCasalNaMesmaComunidade(
+    pessoaId: number,
+    conjugueId: number,
+    comunidadesPessoa: number[],
+    comunidadesConjugue: number[],
+  ) {
+    if (comunidadesPessoa.length > 0 && comunidadesConjugue.length > 0) {
+      return;
+    }
+
+    const comunidadeDestino = comunidadesPessoa[0] ?? comunidadesConjugue[0];
+    if (comunidadeDestino === undefined) {
+      return;
+    }
+
+    const pessoaSemComunidade =
+      comunidadesPessoa.length === 0 ? pessoaId : conjugueId;
+
+    this.logger.log(
+      `Adicionando pessoa ID ${pessoaSemComunidade} à comunidade ID ${comunidadeDestino}`,
+    );
+    await this.comunidadeService.adicionarPessoa(
+      comunidadeDestino,
+      pessoaSemComunidade,
+    );
   }
 
   private async validateMarriageEligibility(

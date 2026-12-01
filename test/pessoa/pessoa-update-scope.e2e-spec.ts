@@ -33,6 +33,8 @@ describe('PessoaUpdateScope (e2e)', () => {
   let pessoaPropriaETerceira: { id: number; externalId: string };
   let pessoaCasal1: { id: number; externalId: string };
   let pessoaCasal2: { id: number; externalId: string };
+  let pessoaCasalOutraComunidade1: { id: number; externalId: string };
+  let pessoaCasalOutraComunidade2: { id: number; externalId: string };
 
   const externalPessoas = new Map<string, any>();
   const externalPessoasList: any[] = [];
@@ -242,7 +244,21 @@ describe('PessoaUpdateScope (e2e)', () => {
     pessoaCasal1 = await criarPessoa('e2e-scope-casal-1', 'Casal 1', 'M');
     await criarVinculo(pessoaCasal1.id, comunidade1.id);
     pessoaCasal2 = await criarPessoa('e2e-scope-casal-2', 'Casal 2', 'F');
-    await criarVinculo(pessoaCasal2.id, comunidade1b.id);
+    await criarVinculo(pessoaCasal2.id, comunidade1.id);
+
+    // Pessoas em comunidades diferentes para validar o bloqueio de união
+    pessoaCasalOutraComunidade1 = await criarPessoa(
+      'e2e-scope-outra-com-1',
+      'Casal Outra Comunidade 1',
+      'M',
+    );
+    await criarVinculo(pessoaCasalOutraComunidade1.id, comunidade1.id);
+    pessoaCasalOutraComunidade2 = await criarPessoa(
+      'e2e-scope-outra-com-2',
+      'Casal Outra Comunidade 2',
+      'F',
+    );
+    await criarVinculo(pessoaCasalOutraComunidade2.id, comunidade1b.id);
 
     vi.spyOn(mockSaoPedroPessoaService, 'findAllPessoas').mockImplementation(
       () => Promise.resolve(externalPessoasList),
@@ -500,6 +516,19 @@ describe('PessoaUpdateScope (e2e)', () => {
     });
     expect(casal.cadastradoPorId).toBe(secretaria1UserId);
     expect(casal.atualizadoPorId).toBe(secretaria1UserId);
+  });
+
+  it(`${principal}/casal (POST) - 400 | SECRETARIA_PAROQUIA não cria casal com pessoas de comunidades diferentes`, async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}/casal`)
+      .set('Authorization', `Bearer ${tokenSecretaria1}`)
+      .send({
+        pessoaId: pessoaCasalOutraComunidade1.id,
+        conjugueId: pessoaCasalOutraComunidade2.id,
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain('comunidades diferentes');
   });
 
   it(`${principal}/casal (POST) - SECRETARIA_PAROQUIA não cria casal com uma pessoa fora do escopo`, async () => {

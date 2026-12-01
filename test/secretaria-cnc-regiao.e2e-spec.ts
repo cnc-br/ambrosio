@@ -33,6 +33,8 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
   let pessoaSemVinculo: { id: number; externalId: string };
   let pessoaCasal1: { id: number; externalId: string };
   let pessoaCasal2: { id: number; externalId: string };
+  let pessoaCasalOutraComunidade1: { id: number; externalId: string };
+  let pessoaCasalOutraComunidade2: { id: number; externalId: string };
   let carismaId: number;
 
   const externalPessoas = new Map<string, any>();
@@ -208,7 +210,24 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       'CNC Casal 2',
       'F',
     );
-    await criarVinculo(pessoaCasal2.id, comunidadePropria2.id);
+    await criarVinculo(pessoaCasal2.id, comunidadePropria.id);
+
+    pessoaCasalOutraComunidade1 = await criarPessoa(
+      `cnc-casal-outra-1-${sufixo}`,
+      'CNC Casal Outra Comunidade 1',
+      'M',
+    );
+    await criarVinculo(pessoaCasalOutraComunidade1.id, comunidadePropria.id);
+
+    pessoaCasalOutraComunidade2 = await criarPessoa(
+      `cnc-casal-outra-2-${sufixo}`,
+      'CNC Casal Outra Comunidade 2',
+      'F',
+    );
+    await criarVinculo(
+      pessoaCasalOutraComunidade2.id,
+      comunidadePropria2.id,
+    );
 
     const carisma = await prisma.carisma.findFirstOrThrow();
     carismaId = carisma.id;
@@ -401,6 +420,19 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
     expect(response.status).toBe(201);
     expect(response.body.data).toHaveProperty('pessoaMaridoId');
     expect(response.body.data).toHaveProperty('pessoaMulherId');
+  });
+
+  it('/pessoa/casal (POST) - 400 | não cria casal com pessoas de comunidades diferentes', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/pessoa/casal')
+      .set('Authorization', `Bearer ${tokenCnc}`)
+      .send({
+        pessoaId: pessoaCasalOutraComunidade1.id,
+        conjugueId: pessoaCasalOutraComunidade2.id,
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain('comunidades diferentes');
   });
 
   it('/pessoa/casal (POST) - 403 | não cria casal com pessoa de outra região', async () => {
