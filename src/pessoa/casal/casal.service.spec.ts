@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, HttpException } from '@nestjs/common';
 import { UserRoleEnum } from 'neocatecumenal';
 import { CasalService } from './casal.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
@@ -33,7 +33,7 @@ describe('CasalService', () => {
     getExternalPessoasEstadoCivilCasado: vi.fn(),
   };
   const comunidadeServiceMock = {
-    findByPessoaId: vi.fn(),
+    findComunidadesAtivasPorPessoaId: vi.fn(),
     adicionarPessoa: vi.fn(),
   };
 
@@ -70,7 +70,9 @@ describe('CasalService', () => {
       .mockResolvedValueOnce(externalConjugue);
     pessoaCasalRepositoryMock.findFirst.mockResolvedValue(null);
     pessoaCasalRepositoryMock.create.mockResolvedValue(casalCriado);
-    comunidadeServiceMock.findByPessoaId.mockResolvedValue(null);
+    comunidadeServiceMock.findComunidadesAtivasPorPessoaId.mockResolvedValue(
+      [],
+    );
     comunidadeServiceMock.adicionarPessoa.mockResolvedValue(undefined);
   };
 
@@ -170,7 +172,64 @@ describe('CasalService', () => {
       expect(pessoaRepositoryMock.findUniqueOrThrowPorId).not.toHaveBeenCalled();
     });
 
-    it('SECRETARIA_PAROQUIA cria casal com uma pessoa sem vínculo ativo', async () => {
+    it('não cria casal quando as pessoas estão em comunidades diferentes', async () => {
+      setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-secretaria');
+      pessoaServiceMock.validarPessoaDentroDoEscopoDeAtualizacao.mockResolvedValue(
+        pessoa,
+      );
+      prepararCasal();
+      comunidadeServiceMock.findComunidadesAtivasPorPessoaId
+        .mockResolvedValueOnce([1])
+        .mockResolvedValueOnce([2]);
+
+      const error = await service
+        .createCasal(createCasalDto)
+        .catch((erro) => erro);
+
+      expect(error).toBeInstanceOf(HttpException);
+      expect(error.getStatus()).toBe(400);
+      expect(error.message).toContain('comunidades diferentes');
+      expect(pessoaCasalRepositoryMock.create).not.toHaveBeenCalled();
+      expect(comunidadeServiceMock.adicionarPessoa).not.toHaveBeenCalled();
+    });
+
+    it('cria casal quando as pessoas estão na mesma comunidade', async () => {
+      setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-secretaria');
+      pessoaServiceMock.validarPessoaDentroDoEscopoDeAtualizacao.mockResolvedValue(
+        pessoa,
+      );
+      prepararCasal();
+      comunidadeServiceMock.findComunidadesAtivasPorPessoaId.mockResolvedValue([
+        10,
+      ]);
+
+      const result = await service.createCasal(createCasalDto);
+
+      expect(result).toEqual(casalCriado);
+      expect(pessoaCasalRepositoryMock.create).toHaveBeenCalled();
+      expect(comunidadeServiceMock.adicionarPessoa).not.toHaveBeenCalled();
+    });
+
+    it('vincula pessoa sem comunidade à comunidade do cônjuge', async () => {
+      setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-secretaria');
+      pessoaServiceMock.validarPessoaDentroDoEscopoDeAtualizacao.mockResolvedValue(
+        pessoa,
+      );
+      prepararCasal();
+      comunidadeServiceMock.findComunidadesAtivasPorPessoaId
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([10]);
+
+      const result = await service.createCasal(createCasalDto);
+
+      expect(result).toEqual(casalCriado);
+      expect(comunidadeServiceMock.adicionarPessoa).toHaveBeenCalledWith(
+        10,
+        pessoa.id,
+      );
+    });
+
+    it('não vincula comunidade quando as duas pessoas não têm comunidade', async () => {
       setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-secretaria');
       pessoaServiceMock.validarPessoaDentroDoEscopoDeAtualizacao.mockResolvedValue(
         pessoa,
@@ -180,6 +239,7 @@ describe('CasalService', () => {
       const result = await service.createCasal(createCasalDto);
 
       expect(result).toEqual(casalCriado);
+      expect(comunidadeServiceMock.adicionarPessoa).not.toHaveBeenCalled();
     });
 
     it('ADMIN cria casal sem restrição de escopo', async () => {
@@ -257,6 +317,40 @@ describe('CasalService', () => {
       },
     ];
 
+    const escopoPessoa = (paroquia: object) => ({
+      OR: [
+        { comunidadePessoas: { none: { dataSaida: null } } },
+        {
+          comunidadePessoas: {
+            some: {
+              dataSaida: null,
+              comunidade: { is: { paroquia: { is: paroquia } } },
+            },
+          },
+        },
+      ],
+    });
+
+    const paroquiaDoUsuario = (userId: string) => ({
+      OR: [{ usuarioParoquias: { some: { userId } } }],
+    });
+
+    const paroquiaDaRegiao = (userId: string) => ({
+      OR: [
+        {
+          setor: {
+            is: {
+              regiao: {
+                is: {
+                  usuarioRegioes: { some: { userId } },
+                },
+              },
+            },
+          },
+        },
+      ],
+    });
+
     beforeEach(() => {
       saoPedroPessoaServiceMock.getExternalPessoasEstadoCivilCasado.mockResolvedValue(
         externalPessoas,
@@ -264,7 +358,7 @@ describe('CasalService', () => {
       pessoaRepositoryMock.findManyElegiveisCasal.mockResolvedValue([]);
     });
 
-    it('SECRETARIA_PAROQUIA filtra cônjuges pelas paróquias do usuário', async () => {
+    it('SECRETARIA_PAROQUIA filtra cônjuges pelas paróquias do usuário ou sem vínculo ativo', async () => {
       setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-secretaria');
       const pessoaElegivel = {
         id: 1,
@@ -278,28 +372,7 @@ describe('CasalService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             AND: expect.arrayContaining([
-              {
-                comunidadePessoas: {
-                  some: {
-                    dataSaida: null,
-                    comunidade: {
-                      is: {
-                        paroquia: {
-                          is: {
-                            OR: [
-                              {
-                                usuarioParoquias: {
-                                  some: { userId: 'usuario-secretaria' },
-                                },
-                              },
-                            ],
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
+              escopoPessoa(paroquiaDoUsuario('usuario-secretaria')),
             ]),
           }),
         }),
@@ -312,7 +385,7 @@ describe('CasalService', () => {
       );
     });
 
-    it('SECRETARIA_PAROQUIA sem paróquias retorna lista vazia', async () => {
+    it('SECRETARIA_PAROQUIA sem paróquias ainda alcança pessoas sem vínculo ativo', async () => {
       setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-sem-paroquia');
 
       const result = await service.findAllBySexoEstadoCivilCasado('M');
@@ -321,28 +394,7 @@ describe('CasalService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             AND: expect.arrayContaining([
-              expect.objectContaining({
-                comunidadePessoas: expect.objectContaining({
-                  some: expect.objectContaining({
-                    dataSaida: null,
-                    comunidade: expect.objectContaining({
-                      is: expect.objectContaining({
-                        paroquia: expect.objectContaining({
-                          is: expect.objectContaining({
-                            OR: expect.arrayContaining([
-                              expect.objectContaining({
-                                usuarioParoquias: expect.objectContaining({
-                                  some: { userId: 'usuario-sem-paroquia' },
-                                }),
-                              }),
-                            ]),
-                          }),
-                        }),
-                      }),
-                    }),
-                  }),
-                }),
-              }),
+              escopoPessoa(paroquiaDoUsuario('usuario-sem-paroquia')),
             ]),
           }),
         }),
@@ -350,7 +402,7 @@ describe('CasalService', () => {
       expect(result).toEqual([]);
     });
 
-    it('SECRETARIA_CNC filtra cônjuges pelas regiões do usuário', async () => {
+    it('SECRETARIA_CNC filtra cônjuges pelas regiões do usuário ou sem vínculo ativo', async () => {
       setAbility(UserRoleEnum.SECRETARIA_CNC, 'usuario-cnc');
 
       await service.findAllBySexoEstadoCivilCasado('M');
@@ -359,36 +411,7 @@ describe('CasalService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             AND: expect.arrayContaining([
-              {
-                comunidadePessoas: {
-                  some: {
-                    dataSaida: null,
-                    comunidade: {
-                      is: {
-                        paroquia: {
-                          is: {
-                            OR: [
-                              {
-                                setor: {
-                                  is: {
-                                    regiao: {
-                                      is: {
-                                        usuarioRegioes: {
-                                          some: { userId: 'usuario-cnc' },
-                                        },
-                                      },
-                                    },
-                                  },
-                                },
-                              },
-                            ],
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
+              escopoPessoa(paroquiaDaRegiao('usuario-cnc')),
             ]),
           }),
         }),
@@ -397,19 +420,24 @@ describe('CasalService', () => {
 
     it('ADMIN lista todos os cônjuges sem filtro de paróquia', async () => {
       setAbility(UserRoleEnum.ADMIN, 'usuario-admin');
+      const pessoaSemParoquia = {
+        id: 1,
+        externalId: 'uuid-pessoa',
+      };
+      pessoaRepositoryMock.findManyElegiveisCasal.mockResolvedValue([
+        pessoaSemParoquia,
+      ]);
 
       const result = await service.findAllBySexoEstadoCivilCasado('M');
 
       const where = pessoaRepositoryMock.findManyElegiveisCasal.mock.calls[0][0].where;
-      expect(where.AND[2]).toEqual({
-        comunidadePessoas: {
-          some: {
-            dataSaida: null,
-            comunidade: { is: { paroquia: { is: {} } } },
-          },
-        },
-      });
-      expect(result).toEqual([]);
+      expect(where.AND[2]).toEqual({});
+      expect(result).toContainEqual(
+        expect.objectContaining({
+          id: 1,
+          externalId: 'uuid-pessoa',
+        }),
+      );
     });
 
     it('perfil sem permissão de leitura é rejeitado', async () => {
