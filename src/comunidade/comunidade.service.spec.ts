@@ -112,11 +112,11 @@ describe('ComunidadeService', () => {
     const pessoa = { id: 2 };
     const findFirstComunidade = vi.fn().mockResolvedValue(comunidade);
     const findFirstPessoa = vi.fn().mockResolvedValue(pessoa);
-    const create = vi.fn().mockResolvedValue({ comunidadeId: 1, pessoaId: 2 });
+    const upsert = vi.fn().mockResolvedValue({ comunidadeId: 1, pessoaId: 2 });
     const prismaMock = {
       comunidade: { findFirst: findFirstComunidade },
       pessoa: { findFirst: findFirstPessoa },
-      comunidadePessoa: { create },
+      comunidadePessoa: { upsert },
     } as unknown as PrismaService;
 
     const caslAbilityService = new CaslAbilityService();
@@ -148,13 +148,19 @@ describe('ComunidadeService', () => {
         },
       }),
     );
-    expect(create).toHaveBeenCalledWith({
-      data: {
+    expect(upsert).toHaveBeenCalledWith({
+      where: {
+        comunidadeId_pessoaId: { comunidadeId: 1, pessoaId: 2 },
+      },
+      create: {
         comunidadeId: 1,
         pessoaId: 2,
         dataEntrada: expect.any(Date),
         cadastradoPorId: null,
         atualizadoPorId: null,
+      },
+      update: {
+        dataSaida: null,
       },
     });
   });
@@ -163,11 +169,11 @@ describe('ComunidadeService', () => {
     const findFirstComunidade = vi.fn().mockResolvedValue({ id: 1 });
     const findFirstPessoa = vi.fn().mockResolvedValue(null);
     const findUniqueOrThrow = vi.fn().mockResolvedValue({ id: 2 });
-    const create = vi.fn();
+    const upsert = vi.fn();
     const prismaMock = {
       comunidade: { findFirst: findFirstComunidade },
       pessoa: { findFirst: findFirstPessoa, findUniqueOrThrow },
-      comunidadePessoa: { create },
+      comunidadePessoa: { upsert },
     } as unknown as PrismaService;
 
     const caslAbilityService = new CaslAbilityService();
@@ -186,7 +192,7 @@ describe('ComunidadeService', () => {
     await expect(scopedService.adicionarPessoa(1, 2)).rejects.toThrow(
       ForbiddenException,
     );
-    expect(create).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('resolve nomes externos e serializa carismas no findOne', async () => {
@@ -444,11 +450,11 @@ describe('ComunidadeService', () => {
     });
 
     it('adicionarPessoa grava a autoria no vínculo comunidadePessoa', async () => {
-      const create = vi.fn().mockResolvedValue({ comunidadeId: 1, pessoaId: 2 });
+      const upsert = vi.fn().mockResolvedValue({ comunidadeId: 1, pessoaId: 2 });
       const prismaMock = {
         comunidade: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
         pessoa: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
-        comunidadePessoa: { create },
+        comunidadePessoa: { upsert },
       } as unknown as PrismaService;
 
       const scopedService = new ComunidadeService(
@@ -462,12 +468,53 @@ describe('ComunidadeService', () => {
 
       await scopedService.adicionarPessoa(1, 2, 'usuario-autor');
 
-      expect(create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
+      expect(upsert).toHaveBeenCalledWith({
+        where: {
+          comunidadeId_pessoaId: { comunidadeId: 1, pessoaId: 2 },
+        },
+        create: expect.objectContaining({
           cadastradoPorId: 'usuario-autor',
           atualizadoPorId: 'usuario-autor',
         }),
+        update: expect.objectContaining({
+          dataSaida: null,
+          atualizadoPorId: 'usuario-autor',
+        }),
       });
+    });
+
+    it('adicionarPessoa reativa vínculo histórico em vez de duplicar', async () => {
+      const upsert = vi.fn().mockResolvedValue({
+        comunidadeId: 1,
+        pessoaId: 2,
+        dataSaida: null,
+      });
+      const prismaMock = {
+        comunidade: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
+        pessoa: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+        comunidadePessoa: { upsert },
+      } as unknown as PrismaService;
+
+      const scopedService = new ComunidadeService(
+        prismaMock,
+        {} as HistoricoService,
+        criarCaslService(),
+        {
+          findExternalPessoaByUuid: vi.fn(),
+        } as unknown as SaoPedroPessoaService,
+      );
+
+      await scopedService.adicionarPessoa(1, 2);
+
+      expect(upsert).toHaveBeenCalledTimes(1);
+      expect(upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            comunidadeId_pessoaId: { comunidadeId: 1, pessoaId: 2 },
+          },
+          update: { dataSaida: null },
+        }),
+      );
     });
   });
 });

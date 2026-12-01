@@ -35,6 +35,9 @@ describe('PessoaUpdateScope (e2e)', () => {
   let pessoaCasal2: { id: number; externalId: string };
   let pessoaCasalOutraComunidade1: { id: number; externalId: string };
   let pessoaCasalOutraComunidade2: { id: number; externalId: string };
+  let pessoaCasalHistorico: { id: number; externalId: string };
+  let pessoaCasalAtiva: { id: number; externalId: string };
+  let comunidade1: { id: number };
 
   const externalPessoas = new Map<string, any>();
   const externalPessoasList: any[] = [];
@@ -158,7 +161,7 @@ describe('PessoaUpdateScope (e2e)', () => {
     tokenSecretaria1 = await login('secretaria@admin.com');
     tokenSecretaria2 = await login('secretaria2@admin.com');
 
-    const comunidade1 = await prisma.comunidade.findFirstOrThrow({
+    comunidade1 = await prisma.comunidade.findFirstOrThrow({
       where: { paroquiaId: 1 },
     });
     const comunidade1b = await prisma.comunidade.findFirstOrThrow({
@@ -259,6 +262,20 @@ describe('PessoaUpdateScope (e2e)', () => {
       'F',
     );
     await criarVinculo(pessoaCasalOutraComunidade2.id, comunidade1b.id);
+
+    // Pessoa com vínculo histórico encerrado na comunidade do cônjuge
+    pessoaCasalHistorico = await criarPessoa(
+      'e2e-scope-casal-historico',
+      'Casal Historico',
+      'M',
+    );
+    await criarVinculo(pessoaCasalHistorico.id, comunidade1.id, new Date());
+    pessoaCasalAtiva = await criarPessoa(
+      'e2e-scope-casal-ativa',
+      'Casal Ativa',
+      'F',
+    );
+    await criarVinculo(pessoaCasalAtiva.id, comunidade1.id);
 
     vi.spyOn(mockSaoPedroPessoaService, 'findAllPessoas').mockImplementation(
       () => Promise.resolve(externalPessoasList),
@@ -516,6 +533,27 @@ describe('PessoaUpdateScope (e2e)', () => {
     });
     expect(casal.cadastradoPorId).toBe(secretaria1UserId);
     expect(casal.atualizadoPorId).toBe(secretaria1UserId);
+  });
+
+  it(`${principal}/casal (POST) - 201 | SECRETARIA_PAROQUIA reativa vínculo histórico do cônjuge`, async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}/casal`)
+      .set('Authorization', `Bearer ${tokenSecretaria1}`)
+      .send({
+        pessoaId: pessoaCasalHistorico.id,
+        conjugueId: pessoaCasalAtiva.id,
+      });
+
+    expect(response.status).toBe(201);
+
+    const vinculos = await prisma.comunidadePessoa.findMany({
+      where: {
+        comunidadeId: comunidade1.id,
+        pessoaId: pessoaCasalHistorico.id,
+      },
+    });
+    expect(vinculos).toHaveLength(1);
+    expect(vinculos[0].dataSaida).toBeNull();
   });
 
   it(`${principal}/casal (POST) - 400 | SECRETARIA_PAROQUIA não cria casal com pessoas de comunidades diferentes`, async () => {

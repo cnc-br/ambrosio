@@ -278,13 +278,23 @@ export class ComunidadeService extends BaseService {
     this.validateUpdateAbility('comunidade');
     await this.validarComunidadeDentroDoEscopoDeAtualizacao(comunidadeId);
     await this.validarPessoaDentroDoEscopoDeAtualizacao(pessoaId);
-    return this.prisma.comunidadePessoa.create({
-      data: {
+    // O vínculo é único por (comunidade, pessoa). Se já existir um vínculo
+    // encerrado, reativa-o em vez de inserir uma linha duplicada. A data de
+    // entrada original é preservada.
+    return this.prisma.comunidadePessoa.upsert({
+      where: {
+        comunidadeId_pessoaId: { comunidadeId, pessoaId },
+      },
+      create: {
         dataEntrada: new Date(),
         comunidadeId,
         pessoaId,
         cadastradoPorId: userId ?? null,
         atualizadoPorId: userId ?? null,
+      },
+      update: {
+        dataSaida: null,
+        ...(userId ? { atualizadoPorId: userId } : {}),
       },
     });
   }
