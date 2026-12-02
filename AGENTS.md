@@ -6,7 +6,7 @@ Este documento orienta todos os agentes de IA (Antigravity/Gemini, GitHub Copilo
 
 ## 1. Contexto do Repositório
 - **Papel**: Backend API core, regras de negócio, controle de acesso granular (CASL) e busca textual (ElasticSearch).
-- **Stack**: NestJS 10+, TypeScript, Prisma ORM, PostgreSQL 17, ElasticSearch 8, Vitest.
+- **Stack**: NestJS 12+, TypeScript, Prisma ORM, PostgreSQL 17, ElasticSearch 8, Vitest.
 - **Porta Local**: `3333`. **Produção**: Roteado pelo Nginx em `/api/` (porta interna 3005).
 - **Governança Canônica**: [gestao-devsecops/specs/002-backend-ambrosio/SPEC.md](https://github.com/cnc-br/gestao-devsecops/blob/main/specs/002-backend-ambrosio/SPEC.md).
 

@@ -21,13 +21,6 @@ export enum TIPO_TELEFONE_ENUM {
   COMERCIAL = 'COMERCIAL',
 }
 
-export enum CARISMA_IDS_ENUM {
-  CATEQUISTA = 13,
-  FAMILIA_MISSAO = 3,
-  FAMILIA_ITINERANTE = 6,
-  POS_CRISMA = 7,
-}
-
 // Mapeamento para converter descricao para enum
 export const ESCOLARIDADE_MAP: Record<string, EscolaridadeEnum> = {
   nao_informado: EscolaridadeEnum.NAO_INFORMADO,
