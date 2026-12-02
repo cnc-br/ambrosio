@@ -156,36 +156,38 @@ const escopoPorRegiao = (user: SecretariaUser): EscopoSecretaria => {
 const permissoesSecretaria = (
   escopo: EscopoSecretaria,
 ): PermissionRule[] => [
-  { action: 'read', subject: 'pessoa' },
-  { action: 'create', subject: 'pessoa' },
-  {
-    action: 'update',
-    subject: 'pessoa',
-    conditions: escopo.pessoaUpdate,
-  },
-  { action: 'read', subject: 'estadoCivil' },
-  { action: 'read', subject: 'carisma' },
-  { action: 'read', subject: 'diocese' },
-  { action: 'read', subject: 'localidade' },
-  { action: 'read', subject: 'paroquia', conditions: escopo.paroquia },
-  {
-    action: 'read',
-    subject: 'comunidade',
-    conditions: escopo.comunidade,
-  },
-  {
-    action: 'create',
-    subject: 'comunidade',
-    conditions: escopo.comunidade,
-  },
-  {
-    action: 'update',
-    subject: 'comunidade',
-    conditions: escopo.comunidade,
-  },
-  { action: 'create', subject: 'etapa', conditions: escopo.etapa },
-  { action: 'update', subject: 'etapa', conditions: escopo.etapa },
-];
+    { action: 'read', subject: 'pessoa' },
+    { action: 'create', subject: 'pessoa' },
+    {
+      action: 'update',
+      subject: 'pessoa',
+      conditions: escopo.pessoaUpdate,
+    },
+    { action: 'read', subject: 'estadoCivil' },
+    { action: 'read', subject: 'carisma' },
+    { action: 'read', subject: 'diocese' },
+    { action: 'read', subject: 'localidade' },
+    { action: 'read', subject: 'paroquia', conditions: escopo.paroquia },
+    {
+      action: 'read',
+      subject: 'comunidade',
+      conditions: escopo.comunidade,
+    },
+    {
+      action: 'create',
+      subject: 'comunidade',
+      conditions: escopo.comunidade,
+    },
+    {
+      action: 'update',
+      subject: 'comunidade',
+      conditions: escopo.comunidade,
+    },
+    { action: 'create', subject: 'etapa', conditions: escopo.etapa },
+    { action: 'update', subject: 'etapa', conditions: escopo.etapa },
+    { action: 'read', subject: 'equipe' },
+
+  ];
 
 const aplicarPermissoes = (
   builder: AbilityBuilder<AppAbility>,
@@ -230,6 +232,8 @@ const secretariaPorRegiao: DefinePermissions = (user, builder) => {
     { action: 'update', subject: 'regiao' },
     { action: 'create', subject: 'setor' },
     { action: 'update', subject: 'setor' },
+    { action: 'create', subject: 'equipe' },
+    { action: 'update', subject: 'equipe' },
   ]);
 };
 

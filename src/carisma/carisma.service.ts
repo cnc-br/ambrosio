@@ -195,6 +195,8 @@ export class CarismaService extends BaseService {
   }
 
   async findAllPessoaComCarismaParaEquipe() {
+    this.validateReadAbility('carisma');
+
     const descricoesCarismaEquipe = [
       'catequista',
       'familia em missao',
