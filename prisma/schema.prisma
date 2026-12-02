@@ -305,6 +305,7 @@ model paroquia {
 model etapa {
   id               Int               @id @default(autoincrement())
   descricao        String            @db.VarChar(50)
+  parteEtapa       parteEtapaEnum    @default(PRE_CATECUMENATO)
   comunidadeEtapas comunidadeEtapa[]
   comunidades      comunidade[]
   cadastradoPorId  String?
@@ -496,18 +497,18 @@ model usuarioParoquia {
 }
 
 model setor {
-  id              Int            @id @default(autoincrement())
-  descricao       String         @unique @db.VarChar(50)
-  ativo           Boolean        @default(true)
+  id              Int        @id @default(autoincrement())
+  descricao       String     @unique @db.VarChar(50)
+  ativo           Boolean    @default(true)
   regiaoId        Int
   paroquia        paroquia[]
-  regiao          regiao         @relation(fields: [regiaoId], references: [id])
+  regiao          regiao     @relation(fields: [regiaoId], references: [id])
   cadastradoPorId String?
   atualizadoPorId String?
-  cadastradoPor   user?          @relation("SetorCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor   user?          @relation("SetorAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @default(now()) @updatedAt
+  cadastradoPor   user?      @relation("SetorCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor   user?      @relation("SetorAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @default(now()) @updatedAt
 
   @@unique([descricao, regiaoId])
   @@index([cadastradoPorId])
@@ -541,19 +542,19 @@ model macroRegiao {
 }
 
 model regiao {
-  id              Int         @id @default(autoincrement())
-  descricao       String      @unique @db.VarChar(100)
+  id              Int             @id @default(autoincrement())
+  descricao       String          @unique @db.VarChar(100)
   macroRegiaoId   Int
-  ativo           Boolean     @default(true)
-  macroRegiao     macroRegiao @relation(fields: [macroRegiaoId], references: [id])
+  ativo           Boolean         @default(true)
+  macroRegiao     macroRegiao     @relation(fields: [macroRegiaoId], references: [id])
   setor           setor[]
   usuarioRegioes  usuarioRegiao[]
   cadastradoPorId String?
   atualizadoPorId String?
-  cadastradoPor   user?       @relation("RegiaoCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor   user?       @relation("RegiaoAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @default(now()) @updatedAt
+  cadastradoPor   user?           @relation("RegiaoCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor   user?           @relation("RegiaoAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @default(now()) @updatedAt
 
   @@unique([descricao, macroRegiaoId])
   @@index([cadastradoPorId])
@@ -657,6 +658,12 @@ model aviso {
   @@index([dataFim])
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
+}
+
+enum parteEtapaEnum {
+  PRE_CATECUMENATO
+  CATECUMENATO
+  ELEICAO
 }
 
 enum Sexo {

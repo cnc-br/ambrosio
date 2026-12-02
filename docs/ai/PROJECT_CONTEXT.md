@@ -10,4 +10,6 @@ O Caminho Neocatecumenal é um itinerário de formação católica pós-batismal
 ## Objetivo
 Fazer um Gestão controlada de todos os catecúmenos.
 
-Ter uma gestão dos carismas, das etapas do caminho
+Ter uma gestão dos carismas, das etapas do caminho que cada comunidade se encontra
+
+Precisamos ter uma visão a quantidade de pessoas, irmãos, paroquias, etc
