@@ -3,7 +3,6 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { EstadoCivilModule } from './configuracoes/estado-civil/estado-civil.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { EscolaridadeModule } from './configuracoes/escolaridade/escolaridade.module.js';
@@ -138,7 +137,6 @@ function stringifyRequestBody(body: unknown): string | undefined {
     }),
     SentryModule.forRoot(),
     ScheduleModule.forRoot(),
-    EstadoCivilModule,
     PrismaModule,
     EscolaridadeModule,
     EnderecoModule,

@@ -5,7 +5,6 @@ export const MODEL_NAME_MAP: Record<string, string> = {
   endereco: 'Endereço',
   escolaridade: 'Escolaridade',
   estado: 'Estado',
-  estadocivil: 'Estado Civil',
   localidade: 'Localidade',
   pais: 'País',
   paroquia: 'Paroquia',

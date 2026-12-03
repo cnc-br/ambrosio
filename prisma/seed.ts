@@ -23,7 +23,6 @@ async function main() {
   await macroRegiao();
   await regiao();
   await setor();
-  await estadoCivil();
   await escolaridade();
   await situacaoReligiosa();
   await carismas();
@@ -468,25 +467,6 @@ async function main() {
 
     console.log('---------------------------------');
     console.log('Escolaridade preenchido com sucesso!');
-  }
-
-  async function estadoCivil() {
-    const estadosCivis = [
-      'SOLTEIRO(A)',
-      'CASADO(A)',
-      'VIUVO(A)',
-      'DIVORCIADO(A)',
-      'NÃO INFORMADO',
-    ];
-
-    for (const descricao of estadosCivis) {
-      await prisma.estadoCivil.create({
-        data: { descricao },
-      });
-    }
-
-    console.log('---------------------------------');
-    console.log('Estado Civil preenchido com sucesso!');
   }
 
   async function diocese() {

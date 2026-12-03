@@ -84,20 +84,6 @@ model endereco {
   @@index([atualizadoPorId])
 }
 
-model estadoCivil {
-  id              Int      @id @default(autoincrement())
-  descricao       String   @unique @db.VarChar(20)
-  cadastradoPorId String?
-  atualizadoPorId String?
-  cadastradoPor   user?    @relation("EstadoCivilCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor   user?    @relation("EstadoCivilAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @default(now()) @updatedAt
-
-  @@index([cadastradoPorId])
-  @@index([atualizadoPorId])
-}
-
 model escolaridade {
   id              Int      @id @default(autoincrement())
   descricao       String   @unique @db.VarChar(30)
@@ -434,8 +420,6 @@ model user {
   cidadesAtualizados              cidade[]              @relation("CidadeAtualizadoPor")
   enderecosCadastrados            endereco[]            @relation("EnderecoCadastradoPor")
   enderecosAtualizados            endereco[]            @relation("EnderecoAtualizadoPor")
-  estadosCivisCadastrados         estadoCivil[]         @relation("EstadoCivilCadastradoPor")
-  estadosCivisAtualizados         estadoCivil[]         @relation("EstadoCivilAtualizadoPor")
   escolaridadesCadastradas        escolaridade[]        @relation("EscolaridadeCadastradoPor")
   escolaridadesAtualizadas        escolaridade[]        @relation("EscolaridadeAtualizadoPor")
   situacoesReligiosasCadastradas  situacaoReligiosa[]   @relation("SituacaoReligiosaCadastradoPor")

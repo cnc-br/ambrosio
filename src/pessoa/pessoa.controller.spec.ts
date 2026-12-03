@@ -4,7 +4,6 @@ import { PessoaService } from './pessoa.service.js';
 import { PessoaRepository } from './repositories/pessoa.repository.js';
 import { PessoaCasalRepository } from './repositories/pessoa-casal.repository.js';
 import { PrismaService } from 'src/prisma.service.js';
-import { EstadoCivilService } from 'src/configuracoes/estado-civil/estado-civil.service.js';
 import { EscolaridadeService } from 'src/configuracoes/escolaridade/escolaridade.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
@@ -30,7 +29,6 @@ import { HttpModule } from '@nestjs/axios';
 describe('PessoaController', () => {
   let controller: PessoaController;
   let prismaService: PrismaService;
-  let estadoCivilService: EstadoCivilService;
   let escolaridadeService: EscolaridadeService;
   let situacaoReligiosaService: SituacaoReligiosaService;
   let saoPedroPessoaService: SaoPedroPessoaService;
@@ -67,13 +65,6 @@ describe('PessoaController', () => {
           useValue: {
             create: vi.fn(),
             findFirstOrThrow: vi.fn(),
-          },
-        },
-        {
-          provide: EstadoCivilService,
-          useValue: {
-            findAll: vi.fn(),
-            findOne: vi.fn(),
           },
         },
         {
@@ -121,8 +112,8 @@ describe('PessoaController', () => {
     saoPedroPessoaService = module.get<SaoPedroPessoaService>(
       SaoPedroPessoaService,
     );
-    estadoCivilService = module.get<EstadoCivilService>(EstadoCivilService);
     escolaridadeService = module.get<EscolaridadeService>(EscolaridadeService);
+
     situacaoReligiosaService = module.get<SituacaoReligiosaService>(
       SituacaoReligiosaService,
     );
@@ -134,7 +125,6 @@ describe('PessoaController', () => {
   it('should be defined', () => {
     expect(controller).toBeDefined();
     expect(prismaService).toBeDefined();
-    expect(estadoCivilService).toBeDefined();
     expect(escolaridadeService).toBeDefined();
     expect(situacaoReligiosaService).toBeDefined();
     expect(jwtService).toBeDefined();
