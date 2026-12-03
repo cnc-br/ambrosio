@@ -40,7 +40,5 @@ export const ESCOLARIDADE_MAP: Record<string, EscolaridadeEnum> = {
 export const ESTADO_CIVIL_MAP: Record<string, EstadoCivilEnum> = {
   S: EstadoCivilEnum.SOLTEIRO,
   C: EstadoCivilEnum.CASADO,
-  D: EstadoCivilEnum.DIVORCIADO,
-  V: EstadoCivilEnum.VIUVO,
-  N: EstadoCivilEnum.NAO_INFORMADO,
+  V: EstadoCivilEnum.VIUVO
 };

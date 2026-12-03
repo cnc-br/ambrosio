@@ -15,7 +15,7 @@ Seguir sempre o padrão do Nestjs com testes unitarios e teste e2e
 
 ## Testes e2e
 
-Fonte de verdade: spec `openspec/specs/testes-e2e/spec.md`. Exemplo canônico: `test/diocese.e2e-spec.ts`.
+Fonte de verdade: [spec de testes e2e](../../openspec/specs/testes-e2e/spec.md). Exemplo canônico: `test/diocese.e2e-spec.ts`.
 
 - **Formato do título** (pt-br): `` `/${principal} (MÉTODO) - <status> | <descrição>` ``, ex.: `` `/diocese (GET) - 401 | nao pode ver diocese se nao tiver autenticado` ``.
 - **Cobertura mínima por controller** (quando aplicável): sem autenticação → 401; autenticado sem permissão → 403; recurso não encontrado → 404; payload inválido → 400; leitura → 200; criação → 201; atualização → 200.

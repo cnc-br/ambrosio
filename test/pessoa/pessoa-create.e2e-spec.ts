@@ -137,6 +137,38 @@ describe('PessoaCreateController (e2e)', () => {
       });
   });
 
+  it(`/${principal} (POST) - 400 | não aceita estadoCivil DIVORCIADO (fora do enum)`, () => {
+    return request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...pessoaMock,
+        estadoCivil: 'DIVORCIADO',
+      })
+      .expect(400)
+      .expect((res) => {
+        const message = JSON.stringify(res.body.message);
+        expect(message).toContain('estadoCivil');
+        expect(res.body.statusCode).toBe(400);
+      });
+  });
+
+  it(`/${principal} (POST) - 400 | não aceita estadoCivil NAO_INFORMADO (fora do enum)`, () => {
+    return request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...pessoaMock,
+        estadoCivil: 'NAO_INFORMADO',
+      })
+      .expect(400)
+      .expect((res) => {
+        const message = JSON.stringify(res.body.message);
+        expect(message).toContain('estadoCivil');
+        expect(res.body.statusCode).toBe(400);
+      });
+  });
+
   it(`/${principal} (POST) - 401 | não pode cadastrar pessoa se não tiver autenticado`, () => {
     return request(app.getHttpServer())
       .post(`/${principal}`)

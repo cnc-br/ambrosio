@@ -7,7 +7,6 @@ import {
   carisma,
   diocese,
   equipe,
-  estadoCivil,
   etapa,
   localidade,
   macroRegiao,
@@ -38,7 +37,6 @@ export type PermissionResource =
     equipe: equipe;
     carisma: carisma;
     etapa: etapa;
-    estadoCivil: estadoCivil;
     scheduledJobExecution: ScheduledJobExecution;
     macroRegiao: macroRegiao;
     regiao: regiao;
@@ -163,7 +161,6 @@ const permissoesSecretaria = (
       subject: 'pessoa',
       conditions: escopo.pessoaUpdate,
     },
-    { action: 'read', subject: 'estadoCivil' },
     { action: 'read', subject: 'carisma' },
     { action: 'read', subject: 'diocese' },
     { action: 'read', subject: 'localidade' },
@@ -206,7 +203,6 @@ const aplicarPermissoes = (
 const grantReadPessoaDiocese: DefinePermissions = (user, { can }) => {
   can('read', 'pessoa');
   can('read', 'diocese');
-  can('read', 'estadoCivil');
 };
 
 const secretariaPorParoquia: DefinePermissions = (user, builder) => {

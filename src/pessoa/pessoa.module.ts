@@ -2,7 +2,6 @@ import { EscolaridadeModule } from './../configuracoes/escolaridade/escolaridade
 import { Module } from '@nestjs/common';
 import { PessoaService } from './pessoa.service.js';
 import { PessoaController } from './pessoa.controller.js';
-import { EstadoCivilModule } from 'src/configuracoes/estado-civil/estado-civil.module.js';
 import { EnderecoModule } from 'src/endereco/endereco.module.js';
 import { SituacaoReligiosaModule } from 'src/configuracoes/situacao-religiosa/situacao-religiosa.module.js';
 import { SaoPedroModule } from 'src/external/sao-pedro/sao-pedro.module.js';
@@ -24,7 +23,6 @@ import { PessoaCasalRepository } from './repositories/pessoa-casal.repository.js
   exports: [PessoaService],
   imports: [
     EscolaridadeModule,
-    EstadoCivilModule,
     SituacaoReligiosaModule,
     EnderecoModule,
     SaoPedroModule,

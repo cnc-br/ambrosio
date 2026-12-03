@@ -84,4 +84,29 @@ describe('serializePessoaResponse', () => {
     expect(result).not.toHaveProperty('cadastradoPorId');
     expect(result).not.toHaveProperty('atualizadoPorId');
   });
+
+  describe('estadoCivil', () => {
+    it.each([
+      ['S', 'SOLTEIRO'],
+      ['C', 'CASADO'],
+      ['V', 'VIUVO'],
+    ])('mapeia o código externo %s para %s', (codigo, esperado) => {
+      const external = { ...externalMock(), estadoCivil: codigo };
+
+      const result = serializePessoaResponse(pessoaLocalMock(), external);
+
+      expect(result.estadoCivil).toBe(esperado);
+    });
+
+    it.each(['D', 'N'])(
+      'serializa como undefined o código externo %s',
+      (codigo) => {
+        const external = { ...externalMock(), estadoCivil: codigo };
+
+        const result = serializePessoaResponse(pessoaLocalMock(), external);
+
+        expect(result.estadoCivil).toBeUndefined();
+      },
+    );
+  });
 });
