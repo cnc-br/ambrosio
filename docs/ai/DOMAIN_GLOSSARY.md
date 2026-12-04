@@ -2,7 +2,7 @@
 Vocabulário e conceitos da Igreja
 
 ## Comunidade
-É um grupo de pessoas que podem ter até 120 membros. 
+Consultar docs/ai/GLOSSARY/COMUNIDADE.md
 
 ## Etapa
 São etapas da caminhada. 
