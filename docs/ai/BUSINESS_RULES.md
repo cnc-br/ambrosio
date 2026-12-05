@@ -2,7 +2,10 @@
 Regras de negócio que nunca podem ser violadas
 
 ## Pessoas
-Casais sempre precisam ser "retornados" juntos.
+
+**Casais**: Casais sempre precisam ser "retornados" juntos.
+**Sem CPF**: São pessoas que somente o SECRETARIO_CNC pode cadastrar. Essas pessoas não estao inseridas em nenhuma comunidade. Geralmente são bispos e padres que não fazem parte do Caminho Neocatecumenal
+
 
 ## Juntar comunidade
 Sempre que junta uma comunidade com a outra os numeros devem ser rebaixados. 
