@@ -13,6 +13,7 @@ import { SituacaoReligiosaService } from 'src/configuracoes/situacao-religiosa/s
 import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
 import { SaoPedroContatoService } from 'src/external/sao-pedro/sao-pedro-contato.service.js';
+import { PessoaVisitanteRepository } from 'src/pessoa/repositories/pessoa-visitante.repository.js';
 
 describe('PessoaService', () => {
   let service: PessoaService;
@@ -54,6 +55,9 @@ describe('PessoaService', () => {
     create: vi.fn(),
     findFirst: vi.fn(),
   };
+  const pessoaVisitanteRepositoryMock = {
+    findManyAtivos: vi.fn().mockResolvedValue([]),
+  };
 
   const externalPessoa = {
     id: 999,
@@ -75,10 +79,55 @@ describe('PessoaService', () => {
     id: 1,
     externalId: 'uuid-externo',
     ativo: true,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
     situacaoReligiosa: { id: 1, descricao: 'LEIGO' },
     pessoaCarismas: [],
     enderecos: [],
     comunidadePessoas: [],
+  };
+
+  const enderecoVisitante = {
+    id: 1,
+    cep: '14400000',
+    logradouro: 'Rua General Telles',
+    numero: '351',
+    bairro: 'Centro',
+    observacao: 'Endereço de teste',
+    cidade: {
+      id: 1,
+      nome: 'Franca',
+      estado: {
+        id: 1,
+        nome: 'São Paulo',
+        sigla: 'SP',
+        pais: { id: 1, nome: 'Brasil' },
+      },
+    },
+  };
+
+  const dioceseVisitante = {
+    id: 1,
+    descricao: 'Arquidiocese de São Paulo',
+    tipoDiocese: { id: 1, descricao: 'Arquidiocese' },
+    endereco: enderecoVisitante,
+  };
+
+  const paroquiaVisitante = {
+    id: 3,
+    descricao: 'Paróquia São José',
+    endereco: enderecoVisitante,
+    diocese: dioceseVisitante,
+    setor: {
+      id: 1,
+      descricao: 'Setor 1',
+      ativo: true,
+      regiaoId: 1,
+      cadastradoPorId: null,
+      atualizadoPorId: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    },
+    comunidades: [],
   };
 
   beforeEach(async () => {
@@ -92,6 +141,10 @@ describe('PessoaService', () => {
         {
           provide: PessoaCasalRepository,
           useValue: pessoaCasalRepositoryMock,
+        },
+        {
+          provide: PessoaVisitanteRepository,
+          useValue: pessoaVisitanteRepositoryMock,
         },
         {
           provide: SituacaoReligiosaService,
@@ -541,6 +594,179 @@ describe('PessoaService', () => {
     ).toHaveBeenCalledTimes(0);
     expect(result).toHaveLength(1);
     expect(result[0].contatos).toBeUndefined();
+  });
+
+  it('findAll mescla pessoas e visitantes com o discriminador de origem', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (service as any).abilityService.createForUser({
+      id: 1,
+      role: UserRoleEnum.ADMIN,
+    } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+
+    saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([externalPessoa]);
+    pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([pessoaLocal]);
+    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([
+      {
+        id: 10,
+        nome: 'Padre João',
+        descricao: 'Diocese de São Paulo',
+        tipo: 'PADRE',
+        ativo: true,
+        dioceseId: null,
+        paroquiaId: 3,
+        diocese: null,
+        paroquia: paroquiaVisitante,
+        cadastradoPorId: 'usuario-autor',
+        atualizadoPorId: 'usuario-autor',
+        createdAt: new Date('2026-02-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-02-01T00:00:00.000Z'),
+      },
+    ]);
+
+    const result = await service.findAll(1, 10);
+
+    expect(pessoaRepositoryMock.findManyParaListagem).toHaveBeenCalledWith({
+      where: {},
+      skip: 0,
+      take: 10,
+    });
+    expect(pessoaVisitanteRepositoryMock.findManyAtivos).toHaveBeenCalledWith({
+      take: 10,
+    });
+    expect(result.map((item) => item?.origem)).toEqual([
+      'PESSOA_VISITANTE',
+      'PESSOA',
+    ]);
+    expect(result[0]).toEqual({
+      id: 10,
+      nome: 'Padre João',
+      descricao: 'Diocese de São Paulo',
+      tipo: 'PADRE',
+      ativo: true,
+      paroquia: expect.objectContaining({
+        id: 3,
+        descricao: 'Paróquia São José',
+        diocese: expect.objectContaining({
+          descricao: 'Arquidiocese de São Paulo',
+        }),
+      }),
+      origem: 'PESSOA_VISITANTE',
+    });
+    expect(result[0]).not.toHaveProperty('diocese');
+    expect(result[0]).not.toHaveProperty('dioceseId');
+    expect(result[0]).not.toHaveProperty('paroquiaId');
+  });
+
+  it('findAll aplica page e limit sobre o conjunto unificado', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (service as any).abilityService.createForUser({
+      id: 1,
+      role: UserRoleEnum.ADMIN,
+    } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+
+    const pessoaMaisNova = {
+      ...pessoaLocal,
+      id: 2,
+      externalId: 'uuid-externo-2',
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+    };
+    const pessoaMaisAntiga = {
+      ...pessoaLocal,
+      id: 1,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    const visitanteMaisNovo = {
+      id: 11,
+      nome: 'Dom Pedro',
+      descricao: 'Diocese de Campinas',
+      tipo: 'BISPO',
+      ativo: true,
+      dioceseId: 2,
+      paroquiaId: null,
+      diocese: {
+        ...dioceseVisitante,
+        id: 2,
+        descricao: 'Diocese de Campinas',
+      },
+      paroquia: null,
+      cadastradoPorId: 'usuario-autor',
+      atualizadoPorId: 'usuario-autor',
+      createdAt: new Date('2026-01-04T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-04T00:00:00.000Z'),
+    };
+    const visitanteMaisAntigo = {
+      ...visitanteMaisNovo,
+      id: 10,
+      nome: 'Padre João',
+      tipo: 'PADRE',
+      dioceseId: null,
+      paroquiaId: 3,
+      diocese: null,
+      paroquia: paroquiaVisitante,
+      createdAt: new Date('2026-01-03T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-03T00:00:00.000Z'),
+    };
+
+    saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([
+      { ...externalPessoa, externalId: 'uuid-externo' },
+      { ...externalPessoa, externalId: 'uuid-externo-2' },
+    ]);
+    pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([
+      pessoaMaisNova,
+      pessoaMaisAntiga,
+    ]);
+    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([
+      visitanteMaisNovo,
+      visitanteMaisAntigo,
+    ]);
+
+    const result = await service.findAll(2, 1);
+
+    expect(pessoaRepositoryMock.findManyParaListagem).toHaveBeenCalledWith({
+      where: {},
+      skip: 0,
+      take: 2,
+    });
+    expect(pessoaVisitanteRepositoryMock.findManyAtivos).toHaveBeenCalledWith({
+      take: 2,
+    });
+    expect(result).toHaveLength(1);
+    expect(result[0]).toEqual(
+      expect.objectContaining({ id: 10, origem: 'PESSOA_VISITANTE' }),
+    );
+  });
+
+  it('findAll omite pessoa sem dados externos mas mantém os visitantes', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (service as any).abilityService.createForUser({
+      id: 1,
+      role: UserRoleEnum.ADMIN,
+    } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+
+    saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([]);
+    pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([pessoaLocal]);
+    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([
+      {
+        id: 10,
+        nome: 'Padre João',
+        descricao: 'Diocese de São Paulo',
+        tipo: 'PADRE',
+        ativo: true,
+        dioceseId: null,
+        paroquiaId: 3,
+        diocese: null,
+        paroquia: paroquiaVisitante,
+        cadastradoPorId: 'usuario-autor',
+        atualizadoPorId: 'usuario-autor',
+        createdAt: new Date('2026-02-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-02-01T00:00:00.000Z'),
+      },
+    ]);
+
+    const result = await service.findAll(1, 10);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.origem).toBe('PESSOA_VISITANTE');
   });
 
   const createPessoaDto = {

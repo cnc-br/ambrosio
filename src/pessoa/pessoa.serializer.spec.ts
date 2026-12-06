@@ -85,6 +85,12 @@ describe('serializePessoaResponse', () => {
     expect(result).not.toHaveProperty('atualizadoPorId');
   });
 
+  it('inclui a origem PESSOA na resposta', () => {
+    const result = serializePessoaResponse(pessoaLocalMock(), externalMock());
+
+    expect(result.origem).toBe('PESSOA');
+  });
+
   describe('estadoCivil', () => {
     it.each([
       ['S', 'SOLTEIRO'],

@@ -25,6 +25,7 @@ import { RegiaoService } from 'src/mapa/regiao/regiao.service.js';
 import { MacroRegiaoService } from 'src/mapa/macro-regiao/macro-regiao.service.js';
 import { PaisService } from 'src/configuracoes/pais/pais.service.js';
 import { HttpModule } from '@nestjs/axios';
+import { PessoaVisitanteRepository } from 'src/pessoa/repositories/pessoa-visitante.repository.js';
 
 describe('PessoaController', () => {
   let controller: PessoaController;
@@ -46,6 +47,7 @@ describe('PessoaController', () => {
         CasalService,
         { provide: PessoaRepository, useValue: {} },
         { provide: PessoaCasalRepository, useValue: {} },
+        { provide: PessoaVisitanteRepository, useValue: {} },
         JwtService,
         ComunidadeService,
         ParoquiaService,
@@ -130,6 +132,39 @@ describe('PessoaController', () => {
     expect(jwtService).toBeDefined();
     expect(abilityService).toBeDefined();
     expect(saoPedroPessoaService).toBeDefined();
+  });
+
+  const pessoaServiceDoController = () =>
+    (
+      controller as unknown as {
+        pessoaService: PessoaService;
+      }
+    ).pessoaService;
+
+  it('findAll com cpf delega para a busca por CPF, sem a listagem unificada', async () => {
+    const pessoaService = pessoaServiceDoController();
+    const findOneByCpf = vi
+      .spyOn(pessoaService, 'findOneByCpf')
+      .mockResolvedValue({ id: 1 } as never);
+    const findAll = vi.spyOn(pessoaService, 'findAll');
+
+    await controller.findAll(1, 10, '52998224725');
+
+    expect(findOneByCpf).toHaveBeenCalledWith('52998224725');
+    expect(findAll).not.toHaveBeenCalled();
+  });
+
+  it('findAll com externalId delega para a busca por externalId, sem a listagem unificada', async () => {
+    const pessoaService = pessoaServiceDoController();
+    const findByExternalId = vi
+      .spyOn(pessoaService, 'findByExternalId')
+      .mockResolvedValue({ id: 1 } as never);
+    const findAll = vi.spyOn(pessoaService, 'findAll');
+
+    await controller.findAll(1, 10, undefined, 'uuid-externo');
+
+    expect(findByExternalId).toHaveBeenCalledWith('uuid-externo');
+    expect(findAll).not.toHaveBeenCalled();
   });
 
   it('deve delegar a criação de contato para o ContatoService', async () => {

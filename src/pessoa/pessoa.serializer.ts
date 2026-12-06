@@ -3,15 +3,18 @@ import { Comunidade, Pessoa, PessoaContato } from 'neocatecumenal';
 import { ESTADO_CIVIL_MAP, SEXO_ENUM } from 'src/commons/enums/enums.js';
 import { serializeEndereco } from 'src/commons/utils/serializers/serializerEndereco.js';
 
+export type PessoaListagemResponse = Pessoa & { origem: 'PESSOA' };
+
 export function serializePessoaResponse(
   pessoa: any,
   external: Pessoa,
   conjugue?: any,
   contatos?: PessoaContato[],
-): Pessoa {
+): PessoaListagemResponse {
   const comunidade = pessoa.comunidadePessoas?.[0] || null;
 
   return {
+    origem: 'PESSOA',
     id: pessoa.id,
     externalId: external.externalId,
     nome: external.nome,
@@ -39,7 +42,7 @@ export function serializePessoasListResponse(
   pessoas: any[],
   externals: Pessoa[],
   conjugues?: any[],
-): Pessoa[] {
+): PessoaListagemResponse[] {
   return pessoas
     .map((pessoa, index) => {
       const external = externals.find(

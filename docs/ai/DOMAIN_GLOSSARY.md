@@ -14,6 +14,15 @@ Cada etapa esta dentro de uma "parte". (parteEtapaEnum)
 
 ## Carisma
 Pessoas podem ter carismas.
-- Carisma primitivo: [pedir explicação para o Orley]
-- Carisma Vinculado: São carismas que a comunidade elege (votação)
-- Carisma serviço: São carismas para uso desse sistema
+- **Carisma primitivo**: São as pessoas que a medida que a comunidade caminha se colocam a disposição da Igreja para o missão específica Basicamente estes carismas são: Vocacionados (Levantados. seminarista, diácono, presbítero e bispo); Vocacionadas (levantadas e freira); Famílias em Missão (Levantados e Famílias em missão enviadas para o Brasil ou para o exterior); Irmãos/Irmãs em Missão (levantados, enviados para o Brasil ou para o Exterior); Famílias Itinerantes (Levantados e Famílias itinerantes enviadas para o Brasil ou para o exterior); Irmãos/Irmãs Itinerantes (levantados, enviados para o Brasil ou para o Exterior). 
+- **Carisma Vinculado**: São carismas que a comunidade elege (votação). São as pessoas que tem a finalidade de garantir o caminhar da comunidade sempre em comunhão com a equipe de catequistas da comunidade. 
+- **Carisma serviço**: São carismas para uso desse sistema
+
+## Catequista
+São os catequistas de uma comunidade. Esses catequistas podem ser eleitos dentro da comunidade. Cada comunidade elege seus catequistas quando chegam na etapa do 2º Escrutinio. Catequistas de comunidades mais velhas pode catequisar para formar novas comunidades.
+
+## Diocese
+Circunscrição eclesiástica. Pode ter várias paroquias.
+
+## Paroquia
+Pertence a uma Diocese. Dentro e cada paroquia pode e deve ter uma ou mais de uma comunidade com membros.

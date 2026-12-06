@@ -13,7 +13,7 @@ import { accessibleBy } from '@casl/prisma';
 import { EnderecoService } from 'src/endereco/endereco.service.js';
 import { TipoDioceseService } from 'src/configuracoes/tipo-diocese/tipo-diocese.service.js';
 import { Diocese } from 'neocatecumenal';
-import { serializeEndereco } from 'src/commons/utils/serializers/serializerEndereco.js';
+import { serializeDiocese } from './diocese.serialize.js';
 import { DIOCESE_SELECT } from 'src/prisma/selects/diocese.select.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { ENDERECO_INCLUDE } from 'src/prisma/includes.js';
@@ -163,15 +163,7 @@ export class DioceseService extends BaseService {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private serializeResponse(diocese: any): Diocese {
-    return {
-      id: diocese.id,
-      descricao: diocese.descricao,
-      tipoDiocese: {
-        id: diocese.tipoDiocese.id,
-        descricao: diocese.tipoDiocese.descricao,
-      },
-      endereco: serializeEndereco(diocese.endereco),
-    };
+    return serializeDiocese(diocese);
   }
 
   private validarEnderecoPertenceDiocese(

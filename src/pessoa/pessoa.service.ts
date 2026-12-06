@@ -16,12 +16,15 @@ import { serializePessoaResponse } from './pessoa.serializer.js';
 import { isValidCPF } from 'src/commons/utils/is-valid-cpf.js';
 import { PessoaRepository } from './repositories/pessoa.repository.js';
 import { PessoaCasalRepository } from './repositories/pessoa-casal.repository.js';
+import { PessoaVisitanteRepository } from './repositories/pessoa-visitante.repository.js';
+import { serializePessoaVisitanteResponse } from './visitante/pessoa-visitante.serializer.js';
 
 @Injectable()
 export class PessoaService extends BaseService {
   constructor(
     private readonly pessoaRepository: PessoaRepository,
     private readonly pessoaCasalRepository: PessoaCasalRepository,
+    private readonly pessoaVisitanteRepository: PessoaVisitanteRepository,
     private situacaoReligiosaService: SituacaoReligiosaService,
     private readonly saoPedroPessoaService: SaoPedroPessoaService,
     private readonly saoPedroContatoService: SaoPedroContatoService,
@@ -190,37 +193,66 @@ export class PessoaService extends BaseService {
     if (!limit) limit = LIMIT_DEFAULT;
 
     const skip = (page - 1) * limit;
+    const take = skip + limit;
 
-    const externalPessoas = await this.saoPedroPessoaService.findAllPessoas();
+    const [externalPessoas, pessoas, visitantes] = await Promise.all([
+      this.saoPedroPessoaService.findAllPessoas(),
+      this.pessoaRepository.findManyParaListagem({
+        where,
+        skip: 0,
+        take,
+      }),
+      this.pessoaVisitanteRepository.findManyAtivos({ take }),
+    ]);
+
     this.logger.log(
       `Total de pessoas externas encontradas: ${externalPessoas.length}`,
     );
-
-    const results = await this.pessoaRepository.findManyParaListagem({
-      where,
-      skip,
-      take: limit,
-    });
 
     // Monta um dicionário com externalId como chave
     const externalMap = new Map(
       externalPessoas.map((ep) => [ep.externalId, ep]),
     );
 
-    return results
-      .map((pessoa) => {
-        const externalPessoa = externalMap.get(pessoa.externalId);
+    const itens = [
+      ...pessoas.map((pessoa) => ({
+        origem: 'PESSOA' as const,
+        id: pessoa.id,
+        createdAt: pessoa.createdAt,
+        serializar: () => {
+          const externalPessoa = externalMap.get(pessoa.externalId);
 
-        if (externalPessoa) {
+          if (!externalPessoa) {
+            this.logger.warn(
+              `Pessoa com ID ${pessoa.id} não encontrada na API externa (externalId: ${pessoa.externalId})`,
+            );
+            return null;
+          }
+
           return serializePessoaResponse(pessoa, externalPessoa, undefined);
-        } else {
-          this.logger.warn(
-            `Pessoa com ID ${pessoa.id} não encontrada na API externa (externalId: ${pessoa.externalId})`,
-          );
-          return null;
-        }
-      })
-      .filter(Boolean); // Remove os nulls do array
+        },
+      })),
+      ...visitantes.map((visitante) => ({
+        origem: 'PESSOA_VISITANTE' as const,
+        id: visitante.id,
+        createdAt: visitante.createdAt,
+        serializar: () => ({
+          ...serializePessoaVisitanteResponse(visitante),
+          origem: 'PESSOA_VISITANTE' as const,
+        }),
+      })),
+    ];
+
+    return itens
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          a.origem.localeCompare(b.origem) ||
+          b.id - a.id,
+      )
+      .slice(skip, skip + limit)
+      .map((item) => item.serializar())
+      .filter(Boolean);
   }
 
   async findOneByCpf(cpf: string): Promise<Pessoa> {

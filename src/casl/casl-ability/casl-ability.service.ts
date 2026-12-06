@@ -12,6 +12,7 @@ import {
   macroRegiao,
   paroquia,
   pessoa,
+  pessoaVisitante,
   regiao,
   ScheduledJobExecution,
   setor,
@@ -29,6 +30,7 @@ export type PermActions =
 export type PermissionResource =
   | Subjects<{
     pessoa: pessoa;
+    pessoaVisitante: pessoaVisitante;
     user: user;
     diocese: diocese;
     paroquia: paroquia;
@@ -155,6 +157,7 @@ const permissoesSecretaria = (
   escopo: EscopoSecretaria,
 ): PermissionRule[] => [
     { action: 'read', subject: 'pessoa' },
+    { action: 'read', subject: 'pessoaVisitante' },
     { action: 'create', subject: 'pessoa' },
     {
       action: 'update',
@@ -202,6 +205,7 @@ const aplicarPermissoes = (
 // TODO: renomear essa funcao para algo comum que todos podem acessar
 const grantReadPessoaDiocese: DefinePermissions = (user, { can }) => {
   can('read', 'pessoa');
+  can('read', 'pessoaVisitante');
   can('read', 'diocese');
 };
 
@@ -219,6 +223,9 @@ const secretariaPorRegiao: DefinePermissions = (user, builder) => {
     { action: 'create', subject: 'diocese' },
     { action: 'update', subject: 'diocese' },
     { action: 'delete', subject: 'diocese' },
+    { action: 'create', subject: 'pessoaVisitante' },
+    { action: 'update', subject: 'pessoaVisitante' },
+    { action: 'delete', subject: 'pessoaVisitante' },
     { action: 'create', subject: 'paroquia' },
     { action: 'update', subject: 'paroquia', conditions: escopo.paroquia },
     { action: 'delete', subject: 'paroquia', conditions: escopo.paroquia },

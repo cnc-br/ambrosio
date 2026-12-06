@@ -110,6 +110,13 @@ describe('CaslAbilityService', () => {
         expect(service.ability.can('update', subject)).toBe(false);
       }
     });
+
+    it('lê pessoa visitante, mas não gerencia', () => {
+      expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
+      expect(service.ability.can('create', 'pessoaVisitante')).toBe(false);
+      expect(service.ability.can('update', 'pessoaVisitante')).toBe(false);
+      expect(service.ability.can('delete', 'pessoaVisitante')).toBe(false);
+    });
   });
 
   describe('SECRETARIA_CNC', () => {
@@ -190,6 +197,13 @@ describe('CaslAbilityService', () => {
         expect(service.ability.can('delete', subject)).toBe(false);
       }
     });
+
+    it('gerencia pessoa visitante (CRUD)', () => {
+      expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
+      expect(service.ability.can('create', 'pessoaVisitante')).toBe(true);
+      expect(service.ability.can('update', 'pessoaVisitante')).toBe(true);
+      expect(service.ability.can('delete', 'pessoaVisitante')).toBe(true);
+    });
   });
 
   it('não restringe a atualização de pessoa do ADMIN', () => {
@@ -205,6 +219,37 @@ describe('CaslAbilityService', () => {
 
     expect(service.ability.can('create', 'pessoa')).toBe(false);
     expect(service.ability.can('update', 'pessoa')).toBe(false);
+  });
+
+  it('não permite que o NAO_IDENTIFICADO acesse pessoa visitante', () => {
+    service.createForUser(
+      usuario('usuario-nao-identificado', UserRoleEnum.NAO_IDENTIFICADO),
+    );
+
+    expect(service.ability.can('read', 'pessoaVisitante')).toBe(false);
+    expect(service.ability.can('create', 'pessoaVisitante')).toBe(false);
+    expect(service.ability.can('update', 'pessoaVisitante')).toBe(false);
+    expect(service.ability.can('delete', 'pessoaVisitante')).toBe(false);
+  });
+
+  it('permite ao CATEQUISTA_PAROQUIA ler, mas não gerenciar pessoa visitante', () => {
+    service.createForUser(
+      usuario('usuario-catequista', UserRoleEnum.CATEQUISTA_PAROQUIA),
+    );
+
+    expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
+    expect(service.ability.can('create', 'pessoaVisitante')).toBe(false);
+    expect(service.ability.can('update', 'pessoaVisitante')).toBe(false);
+    expect(service.ability.can('delete', 'pessoaVisitante')).toBe(false);
+  });
+
+  it('permite ao ADMIN gerenciar pessoa visitante', () => {
+    service.createForUser(usuario('usuario-admin', UserRoleEnum.ADMIN));
+
+    expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
+    expect(service.ability.can('create', 'pessoaVisitante')).toBe(true);
+    expect(service.ability.can('update', 'pessoaVisitante')).toBe(true);
+    expect(service.ability.can('delete', 'pessoaVisitante')).toBe(true);
   });
 
   it('não permite que o NAO_IDENTIFICADO gerencie a hierarquia do mapa', () => {

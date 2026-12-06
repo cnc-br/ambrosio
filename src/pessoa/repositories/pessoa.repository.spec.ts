@@ -88,7 +88,7 @@ describe('PessoaRepository', () => {
       take: 5,
       where,
       include: PESSOA_LISTAGEM_INCLUDE,
-      orderBy: { id: 'desc' },
+      orderBy: { createdAt: 'desc' },
     });
     expect(result).toBe(pessoas);
   });
