@@ -34,7 +34,7 @@ export class PessoaRepository {
       where,
       include: PESSOA_LISTAGEM_INCLUDE,
       orderBy: {
-        id: 'desc',
+        createdAt: 'desc',
       },
     });
   }

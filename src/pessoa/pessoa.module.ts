@@ -10,15 +10,20 @@ import { CasalService } from './casal/casal.service.js';
 import { ContatoService } from './contato/contato.service.js';
 import { PessoaRepository } from './repositories/pessoa.repository.js';
 import { PessoaCasalRepository } from './repositories/pessoa-casal.repository.js';
+import { PessoaVisitanteController } from './visitante/pessoa-visitante.controller.js';
+import { PessoaVisitanteService } from './visitante/pessoa-visitante.service.js';
+import { PessoaVisitanteRepository } from './repositories/pessoa-visitante.repository.js';
 
 @Module({
-  controllers: [PessoaController],
+  controllers: [PessoaController, PessoaVisitanteController],
   providers: [
     PessoaService,
     CasalService,
     ContatoService,
     PessoaRepository,
     PessoaCasalRepository,
+    PessoaVisitanteService,
+    PessoaVisitanteRepository,
   ],
   exports: [PessoaService],
   imports: [
