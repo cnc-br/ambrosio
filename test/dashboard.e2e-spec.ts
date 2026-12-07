@@ -1,9 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { PrismaService } from 'src/prisma.service.js';
 import { setupTestModule } from './test-setup.js';
 
 describe('DashboardController (e2e)', () => {
   let app: INestApplication;
+  let prisma: PrismaService;
   const principal = 'dashboard';
 
   let tokenAdmin = '';
@@ -20,6 +22,7 @@ describe('DashboardController (e2e)', () => {
 
   beforeAll(async () => {
     app = await setupTestModule();
+    prisma = app.get(PrismaService);
 
     tokenAdmin = await login('admin@admin.com');
     tokenSemPermissao = await login('ronaldinho@admin.com');
@@ -79,6 +82,10 @@ describe('DashboardController (e2e)', () => {
     expect(indicadores.paroquias).toEqual(expect.any(Number));
     expect(indicadores.dioceses).toEqual(expect.any(Number));
     expect(indicadores.comunidades).toEqual(expect.any(Number));
+    const somaMembros = await prisma.comunidade.aggregate({
+      _sum: { quantidadeMembros: true },
+    });
+    expect(indicadores.membros).toBe(somaMembros._sum.quantidadeMembros ?? 0);
     expect(indicadores.equipes).toEqual(expect.any(Number));
     expect(indicadores.carismas).toEqual({
       total: expect.any(Number),
@@ -130,5 +137,6 @@ describe('DashboardController (e2e)', () => {
       .expect(200);
 
     expect(resSecretaria.body.data).toEqual(resAdmin.body.data);
+    expect(resSecretaria.body.data.membros).toBe(resAdmin.body.data.membros);
   });
 });

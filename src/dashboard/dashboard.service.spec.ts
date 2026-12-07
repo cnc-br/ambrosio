@@ -7,7 +7,10 @@ type PrismaMock = {
   pessoa: { groupBy: ReturnType<typeof vi.fn> };
   paroquia: { count: ReturnType<typeof vi.fn> };
   diocese: { count: ReturnType<typeof vi.fn> };
-  comunidade: { count: ReturnType<typeof vi.fn> };
+  comunidade: {
+    count: ReturnType<typeof vi.fn>;
+    aggregate: ReturnType<typeof vi.fn>;
+  };
   equipe: { count: ReturnType<typeof vi.fn> };
   carisma: { count: ReturnType<typeof vi.fn> };
   pessoaCarisma: { count: ReturnType<typeof vi.fn> };
@@ -21,7 +24,7 @@ const criarPrismaMock = (): PrismaMock => ({
   pessoa: { groupBy: vi.fn() },
   paroquia: { count: vi.fn() },
   diocese: { count: vi.fn() },
-  comunidade: { count: vi.fn() },
+  comunidade: { count: vi.fn(), aggregate: vi.fn() },
   equipe: { count: vi.fn() },
   carisma: { count: vi.fn() },
   pessoaCarisma: { count: vi.fn() },
@@ -42,6 +45,9 @@ describe('DashboardService', () => {
     prisma.paroquia.count.mockResolvedValue(12);
     prisma.diocese.count.mockResolvedValue(2);
     prisma.comunidade.count.mockResolvedValue(30);
+    prisma.comunidade.aggregate.mockResolvedValue({
+      _sum: { quantidadeMembros: 1500 },
+    });
     prisma.equipe.count.mockResolvedValue(8);
     prisma.carisma.count.mockResolvedValue(4);
     prisma.pessoaCarisma.count.mockResolvedValue(15);
@@ -66,6 +72,7 @@ describe('DashboardService', () => {
       paroquias: 12,
       dioceses: 2,
       comunidades: 30,
+      membros: 1500,
       equipes: 8,
       carismas: { total: 4, vinculos: 15 },
       usuarios: {
@@ -94,6 +101,16 @@ describe('DashboardService', () => {
     });
   });
 
+  it('retorna membros 0 quando a soma de quantidadeMembros é nula', async () => {
+    prisma.comunidade.aggregate.mockResolvedValue({
+      _sum: { quantidadeMembros: null },
+    });
+
+    const { membros } = await service.getIndicators();
+
+    expect(membros).toBe(0);
+  });
+
   it('inclui todos os papéis com zero quando não há usuários', async () => {
     prisma.user.count.mockResolvedValue(0);
     prisma.user.groupBy.mockResolvedValue([]);
@@ -119,6 +136,9 @@ describe('DashboardService', () => {
     prisma.paroquia.count.mockResolvedValue(0);
     prisma.diocese.count.mockResolvedValue(0);
     prisma.comunidade.count.mockResolvedValue(0);
+    prisma.comunidade.aggregate.mockResolvedValue({
+      _sum: { quantidadeMembros: null },
+    });
     prisma.equipe.count.mockResolvedValue(0);
     prisma.carisma.count.mockResolvedValue(0);
     prisma.pessoaCarisma.count.mockResolvedValue(0);
@@ -131,6 +151,7 @@ describe('DashboardService', () => {
     expect(indicadores.paroquias).toBe(0);
     expect(indicadores.dioceses).toBe(0);
     expect(indicadores.comunidades).toBe(0);
+    expect(indicadores.membros).toBe(0);
     expect(indicadores.equipes).toBe(0);
     expect(indicadores.carismas).toEqual({ total: 0, vinculos: 0 });
     expect(indicadores.usuarios.total).toBe(0);

@@ -50,6 +50,13 @@ export class DashboardIndicadoresDto {
   @ApiProperty({ description: 'Total de comunidades.', example: 30 })
   comunidades: number;
 
+  @ApiProperty({
+    description:
+      'Soma de `quantidadeMembros` de todas as comunidades (valor declarado, não derivado dos vínculos de pessoa).',
+    example: 1500,
+  })
+  membros: number;
+
   @ApiProperty({ description: 'Total de equipes.', example: 8 })
   equipes: number;
 
