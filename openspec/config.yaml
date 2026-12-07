@@ -2,19 +2,21 @@ schema: spec-driven
 
 # Project context (optional)
 # This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+context: |
+  Antes de gerar qualquer artefato, leia a documentação de domínio em docs/ai/:
+  PROJECT_CONTEXT.md, ARCHITECTURE.md, BUSINESS_RULES.md, DOMAIN_GLOSSARY.md,
+  GLOSSARY/, DOMAIN_MODEL.md, PERMISSIONS.md, DECISIONS.md, DATA_INTEGRITY.md e
+  WORKFLOW.md. docs/ai/ é a fonte de verdade do domínio; código e specs não a
+  substituem. Use o vocabulário do glossário em propostas, specs, tasks e nomes
+  de teste. Lacunas marcadas como "[Pendente de explicação do usuario humano]"
+  devem virar pergunta ao humano, nunca suposição.
+
+  Stack: NestJS 12+, TypeScript, Prisma ORM, PostgreSQL 17 (schema `ambrosio` no
+  banco `db_gestao`), ElasticSearch 8, Vitest. TDD é obrigatório.
 
 # Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - Inclua uma seção "Domínio consultado" listando os arquivos de docs/ai/ lidos.
+  tasks:
+    - "Toda task que toca regra de negócio cita o ID correspondente (ex.: PE-001, CO-001)."

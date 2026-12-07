@@ -2,6 +2,8 @@
 
 Guia de contexto para agentes e desenvolvedores trabalharem nesta API. Escrito em pt-br, seguindo as convenções do repositório. Se este arquivo e o `AGENTS.md` divergirem, `AGENTS.md` trata de skills/processos de agente; este trata de arquitetura da API e testes.
 
+> **Fonte de verdade do domínio: [`docs/ai/`](docs/ai/)** — leia antes de propor ou implementar. Visão geral, arquitetura, regras de negócio, glossário, permissões e decisões estão lá. Ver §0 do `AGENTS.md`.
+
 ## Visão geral
 
 Backend (API REST) da plataforma CNC — Santo Ambrósio, servindo o dashboard de https://apicncbrasil.cn.org.br.

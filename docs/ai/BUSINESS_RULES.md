@@ -16,7 +16,7 @@ Regras de negócio que nunca podem ser violadas
 **Restrições:**
 
 ## Comunidade
-### CO-001 Juntar ou unir uma comunidade com a outra
+### CO-001 - Juntar ou unir uma comunidade com a outra
 **Descrição:** Quando a comunidade fica pequena pois seus membros vão saindo é preciso juntar uma comunidade com a outra.
 **Regra:** Manter a sequencia numerica. Usuario quer juntar a comunidade 1 e 2.
 Exemplo: 
@@ -25,3 +25,6 @@ Exemplo:
 - Comunidade 3 
 - Comunidade 4 
 Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunidade 4 vira comunidade 3 e assim por diante.
+
+## Equipe de Catequista
+### EQ-001 - Formato da equipe de catequista

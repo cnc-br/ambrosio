@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Gerencia paróquias do sistema, definindo o contrato de exclusão de uma paróquia por id — incluindo controle de permissão e remoção em cascata das comunidades vinculadas.
+Gerencia paróquias do sistema, definindo o contrato de exclusão de uma paróquia por id — incluindo controle de permissão e bloqueio da exclusão quando há comunidades vinculadas.
 
 ## Requirements
 

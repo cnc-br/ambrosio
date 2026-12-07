@@ -586,9 +586,70 @@ describe('ParoquiaController (e2e)', () => {
       });
   });
 
-  it(`/${principal} (DELETE) - 200 | exclui paroquia e remove comunidade e endereco em cascata`, async () => {
+  it(`/${principal} (DELETE) - 409 | nao exclui paroquia que possui comunidade vinculada`, async () => {
     const paroquiaData = {
-      descricao: `Paroquia para exclusao ${Date.now()}`,
+      descricao: `Paroquia com comunidade ${Date.now()}`,
+      diocese: { id: 1 },
+      setor: { id: 1 },
+      endereco: {
+        cep: '13208200',
+        logradouro: 'Praça Governador Pedro de Toledo',
+        numero: 's/n',
+        bairro: 'Centro',
+        UF: 'SP',
+        cidade: 'Judiaí',
+      },
+    };
+
+    const created = await request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'application/json')
+      .send(paroquiaData)
+      .expect(201);
+
+    const paroquiaId = created.body.data.id;
+
+    const comunidadeCreated = await request(app.getHttpServer())
+      .post('/comunidade')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'application/json')
+      .send({
+        numeroDaComunidade: 1,
+        quantidadeMembros: 10,
+        paroquiaId,
+      })
+      .expect(201);
+
+    const comunidadeId = comunidadeCreated.body.data.id;
+
+    await request(app.getHttpServer())
+      .delete(`/${principal}/${paroquiaId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(409)
+      .expect((res) => {
+        expect(res.body.message).toBe(
+          'Não é possível excluir a paróquia: existem comunidades vinculadas.',
+        );
+        expect(res.body.error).toBe('Conflict');
+        expect(res.body.statusCode).toBe(409);
+      });
+
+    // A paróquia e a comunidade permanecem intactas
+    await request(app.getHttpServer())
+      .get(`/${principal}/${paroquiaId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get(`/comunidade/${comunidadeId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+  });
+
+  it(`/${principal} (DELETE) - 200 | exclui paroquia sem comunidades e remove o endereco`, async () => {
+    const paroquiaData = {
+      descricao: `Paroquia sem comunidade ${Date.now()}`,
       diocese: { id: 1 },
       setor: { id: 1 },
       endereco: {
@@ -611,21 +672,6 @@ describe('ParoquiaController (e2e)', () => {
     const paroquiaId = created.body.data.id;
     const enderecoId = created.body.data.endereco.id;
 
-    const comunidadeData = {
-      numeroDaComunidade: 1,
-      quantidadeMembros: 10,
-      paroquiaId,
-    };
-
-    const comunidadeCreated = await request(app.getHttpServer())
-      .post('/comunidade')
-      .set('Authorization', `Bearer ${token}`)
-      .set('Content-Type', 'application/json')
-      .send(comunidadeData)
-      .expect(201);
-
-    const comunidadeId = comunidadeCreated.body.data.id;
-
     const deleted = await request(app.getHttpServer())
       .delete(`/${principal}/${paroquiaId}`)
       .set('Authorization', `Bearer ${token}`)
@@ -633,9 +679,8 @@ describe('ParoquiaController (e2e)', () => {
 
     expect(deleted.body.data.id).toBe(paroquiaId);
 
-    // Cascata: a comunidade vinculada e o endereco da paroquia nao existem mais
     await request(app.getHttpServer())
-      .get(`/comunidade/${comunidadeId}`)
+      .get(`/${principal}/${paroquiaId}`)
       .set('Authorization', `Bearer ${token}`)
       .expect(404);
 

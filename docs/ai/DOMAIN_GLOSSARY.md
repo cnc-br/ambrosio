@@ -18,7 +18,9 @@ Pessoas podem ter carismas.
 - **Carisma Vinculado**: São carismas que a comunidade elege (votação). São as pessoas que tem a finalidade de garantir o caminhar da comunidade sempre em comunhão com a equipe de catequistas da comunidade. 
 - **Carisma serviço**: São carismas para uso desse sistema
 
-## Catequista
+## Equipe
+
+**Catequista**: A equipe de catequistas são as pessoas que são responsáveis pela evangelização da comunidade. 
 São os catequistas de uma comunidade. Esses catequistas podem ser eleitos dentro da comunidade. Cada comunidade elege seus catequistas quando chegam na etapa do 2º Escrutinio. Catequistas de comunidades mais velhas pode catequisar para formar novas comunidades.
 
 ## Diocese

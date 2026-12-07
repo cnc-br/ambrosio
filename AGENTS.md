@@ -4,6 +4,31 @@ Este documento orienta todos os agentes de IA (Antigravity/Gemini, GitHub Copilo
 
 ---
 
+## 0. Leitura Obrigatória (`docs/ai`)
+
+Antes de propor, implementar ou revisar, leia os arquivos de `docs/ai/` conforme o tema:
+
+| Tema | Arquivo |
+|---|---|
+| Visão geral e objetivo | [`docs/ai/PROJECT_CONTEXT.md`](docs/ai/PROJECT_CONTEXT.md) |
+| Arquitetura e padrões | [`docs/ai/ARCHITECTURE.md`](docs/ai/ARCHITECTURE.md) |
+| Regras de negócio | [`docs/ai/BUSINESS_RULES.md`](docs/ai/BUSINESS_RULES.md) |
+| Glossário do domínio | [`docs/ai/DOMAIN_GLOSSARY.md`](docs/ai/DOMAIN_GLOSSARY.md) + [`docs/ai/GLOSSARY/`](docs/ai/GLOSSARY/) |
+| Modelo de domínio | [`docs/ai/DOMAIN_MODEL.md`](docs/ai/DOMAIN_MODEL.md) |
+| Papéis e permissões | [`docs/ai/PERMISSIONS.md`](docs/ai/PERMISSIONS.md) |
+| Decisões já tomadas | [`docs/ai/DECISIONS.md`](docs/ai/DECISIONS.md) |
+| Integridade de dados | [`docs/ai/DATA_INTEGRITY.md`](docs/ai/DATA_INTEGRITY.md) |
+| Fluxo de trabalho | [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md) |
+
+Regras:
+
+- `docs/ai/` é a **fonte de verdade do domínio**; código e specs não a substituem.
+- Se `docs/ai/` conflitar com código ou spec, **sinalize o conflito** e pergunte — não escolha silenciosamente.
+- Seções marcadas `[Pendente de explicação do usuario humano]` são **lacunas**: pergunte ao humano, não invente.
+- Use o vocabulário do glossário em issues, propostas, specs e nomes de teste.
+
+---
+
 ## 1. Contexto do Repositório
 - **Papel**: Backend API core, regras de negócio, controle de acesso granular (CASL) e busca textual (ElasticSearch).
 - **Stack**: NestJS 12+, TypeScript, Prisma ORM, PostgreSQL 17, ElasticSearch 8, Vitest.
@@ -67,7 +92,7 @@ updatedAt       DateTime @default(now()) @updatedAt
 Usa os 5 papéis canônicos de triagem: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Veja [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md).
 
 ### Domain Docs & Glossário Ubíquo
-Consulte [`docs/agents/domain.md`](docs/agents/domain.md) e [`CONTEXT.md`](https://github.com/cnc-br/catarina/blob/main/CONTEXT.md). Use estritamente:
+A fonte de verdade do domínio é [`docs/ai/`](docs/ai/) (ver §0), complementada por [`docs/agents/domain.md`](docs/agents/domain.md) e pelo glossário canônico em [`CONTEXT.md`](https://github.com/cnc-br/catarina/blob/main/CONTEXT.md). Use estritamente:
 - **Usuário**: Credencial de acesso (email, WhatsApp, papel).
 - **Pessoa**: Fiel cadastrado na base (schema `saopedro`).
 - **Papel**: Nível de autorização (`ADMIN`, `SECRETARIA_PAROQUIA`, `SECRETARIA_CNC`, `NAO_IDENTIFICADO`).
