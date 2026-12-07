@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -19,6 +20,9 @@ import { SetorService } from 'src/mapa/setor/setor.service.js';
 import { serializeParoquia } from './paroquia.serialize.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { FindAllParoquiasQueryDto } from './dto/findAll-paroquia.dto.js';
+
+const MENSAGEM_PAROQUIA_COM_COMUNIDADES =
+  'Não é possível excluir a paróquia: existem comunidades vinculadas.';
 
 @Injectable()
 export class ParoquiaService extends BaseService {
@@ -167,21 +171,38 @@ export class ParoquiaService extends BaseService {
     this.validateDeleteAbility('paroquia');
     await this.validarParoquiaNoEscopoDoUsuario(id);
 
-    const result = await this.prisma.$transaction(async (transaction) => {
-      const paroquia = await transaction.paroquia.delete({
-        where: { id },
-        select: PAROQUIA_SELECT,
-      });
-
-      await transaction.endereco.delete({
-        where: { id: paroquia.endereco.id },
-      });
-
-      return paroquia;
+    const comunidades = await this.prisma.comunidade.count({
+      where: { paroquiaId: id },
     });
 
-    this.logger.log(`Paroquia id ${id} removida com sucesso`);
-    return serializeParoquia(result);
+    if (comunidades > 0) {
+      throw new ConflictException(MENSAGEM_PAROQUIA_COM_COMUNIDADES);
+    }
+
+    try {
+      const result = await this.prisma.$transaction(async (transaction) => {
+        const paroquia = await transaction.paroquia.delete({
+          where: { id },
+          select: PAROQUIA_SELECT,
+        });
+
+        await transaction.endereco.delete({
+          where: { id: paroquia.endereco.id },
+        });
+
+        return paroquia;
+      });
+
+      this.logger.log(`Paroquia id ${id} removida com sucesso`);
+      return serializeParoquia(result);
+    } catch (error) {
+      // Corrida entre a contagem e a exclusão: a FK `Restrict` bloqueia no banco.
+      if ((error as { code?: string })?.code === 'P2003') {
+        throw new ConflictException(MENSAGEM_PAROQUIA_COM_COMUNIDADES);
+      }
+
+      throw error;
+    }
   }
 
   /**

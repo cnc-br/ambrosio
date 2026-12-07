@@ -2,6 +2,24 @@
 
 Como as skills de engenharia devem consumir a documentação de domínio deste repositório ao explorar o código.
 
+## Neste repositório: `docs/ai/`
+
+A fonte de verdade do domínio é **[`docs/ai/`](../ai/)**. Antes de explorar o código, leia os arquivos relevantes:
+
+- [`PROJECT_CONTEXT.md`](../ai/PROJECT_CONTEXT.md) — visão geral e objetivo do sistema
+- [`ARCHITECTURE.md`](../ai/ARCHITECTURE.md) — arquitetura e padrões técnicos
+- [`BUSINESS_RULES.md`](../ai/BUSINESS_RULES.md) — regras de negócio (IDs `PE-*`, `CO-*`, `EQ-*`)
+- [`DOMAIN_GLOSSARY.md`](../ai/DOMAIN_GLOSSARY.md) e [`GLOSSARY/`](../ai/GLOSSARY/) — vocabulário
+- [`DOMAIN_MODEL.md`](../ai/DOMAIN_MODEL.md) — entidades e relacionamentos
+- [`PERMISSIONS.md`](../ai/PERMISSIONS.md) — papéis e autorização
+- [`DECISIONS.md`](../ai/DECISIONS.md) — decisões já tomadas
+- [`DATA_INTEGRITY.md`](../ai/DATA_INTEGRITY.md) — restrições e consistência
+- [`WORKFLOW.md`](../ai/WORKFLOW.md) — fluxo de trabalho da IA
+
+Se `docs/ai/` conflitar com código ou spec, sinalize o conflito em vez de escolher silenciosamente. Lacunas marcadas `[Pendente de explicação do usuario humano]` devem virar pergunta, não suposição.
+
+As instruções genéricas abaixo (`CONTEXT.md`, `docs/adr/`) são fallback: neste repositório, `CONTEXT.md`/`CONTEXT-MAP.md`/`docs/adr/` não existem — use `docs/ai/`.
+
 ## Antes de explorar, leia estes
 
 - **`CONTEXT.md`** na raiz do repositório, ou

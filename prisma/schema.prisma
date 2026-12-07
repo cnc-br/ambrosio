@@ -559,7 +559,7 @@ model comunidade {
   etapa                etapa?                @relation(fields: [etapaAtualId], references: [id])
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @default(now()) @updatedAt
-  paroquia             paroquia              @relation(fields: [paroquiaId], references: [id], onDelete: Cascade)
+  paroquia             paroquia              @relation(fields: [paroquiaId], references: [id], onDelete: Restrict)
   comunidadeEtapas     comunidadeEtapa[]
   comunidadePessoas    comunidadePessoa[]
   comunidadeHistoricos comunidadeHistorico[]

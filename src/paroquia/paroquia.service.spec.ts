@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConflictException } from '@nestjs/common';
 import { ParoquiaService } from './paroquia.service.js';
 import { PrismaService } from 'src/prisma.service.js';
 import { EnderecoService } from 'src/endereco/endereco.service.js';
@@ -511,7 +512,63 @@ describe('ParoquiaService', () => {
           findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 1 }),
         };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (prismaService as any).comunidade = {
+          count: vi.fn().mockResolvedValue(0),
+        };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (prismaService as any).$transaction = vi.fn();
+      });
+
+      it('bloqueia a exclusão quando a paróquia possui comunidades (DI-011)', async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const prismaMock = (prismaService as any);
+        prismaMock.paroquia.findFirst.mockResolvedValue({ id: 1 });
+        prismaMock.comunidade.count.mockResolvedValue(1);
+
+        await expect(service.remove(1)).rejects.toBeInstanceOf(ConflictException);
+
+        expect(prismaMock.comunidade.count).toHaveBeenCalledWith({
+          where: { paroquiaId: 1 },
+        });
+        expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      });
+
+      it('exclui paróquia sem comunidades, removendo também o endereço', async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const prismaMock = (prismaService as any);
+        prismaMock.paroquia.findFirst.mockResolvedValue({ id: 1 });
+        prismaMock.comunidade.count.mockResolvedValue(0);
+        const deleteParoquia = vi.fn().mockResolvedValue(paroquiaRaw(1));
+        const deleteEndereco = vi.fn().mockResolvedValue({ id: 9 });
+        prismaMock.$transaction = vi.fn((callback: never) =>
+          (callback as (tx: unknown) => unknown)({
+            paroquia: { delete: deleteParoquia },
+            endereco: { delete: deleteEndereco },
+          }),
+        );
+
+        const result = await service.remove(1);
+
+        expect(result.id).toBe(1);
+        expect(deleteParoquia).toHaveBeenCalled();
+        expect(deleteEndereco).toHaveBeenCalledWith({ where: { id: 9 } });
+      });
+
+      it('converte violação de FK (P2003) em conflito de negócio', async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const prismaMock = (prismaService as any);
+        prismaMock.paroquia.findFirst.mockResolvedValue({ id: 1 });
+        prismaMock.comunidade.count.mockResolvedValue(0);
+        prismaMock.$transaction = vi.fn((callback: never) =>
+          (callback as (tx: unknown) => unknown)({
+            paroquia: {
+              delete: vi.fn().mockRejectedValue({ code: 'P2003' }),
+            },
+            endereco: { delete: vi.fn() },
+          }),
+        );
+
+        await expect(service.remove(1)).rejects.toBeInstanceOf(ConflictException);
       });
 
       it('SECRETARIA_CNC recebe 403 ao excluir paróquia de setor de outra região', async () => {
