@@ -571,6 +571,25 @@ describe('ParoquiaService', () => {
         await expect(service.remove(1)).rejects.toBeInstanceOf(ConflictException);
       });
 
+      it('preserva a causa original quando a falha é no endereço, não nas comunidades', async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const prismaMock = (prismaService as any);
+        prismaMock.paroquia.findFirst.mockResolvedValue({ id: 1 });
+        prismaMock.comunidade.count.mockResolvedValue(0);
+        const erroEndereco = {
+          code: 'P2003',
+          meta: { field_name: 'enderecoId' },
+        };
+        prismaMock.$transaction = vi.fn((callback: never) =>
+          (callback as (tx: unknown) => unknown)({
+            paroquia: { delete: vi.fn().mockResolvedValue(paroquiaRaw(1)) },
+            endereco: { delete: vi.fn().mockRejectedValue(erroEndereco) },
+          }),
+        );
+
+        await expect(service.remove(1)).rejects.toBe(erroEndereco);
+      });
+
       it('SECRETARIA_CNC recebe 403 ao excluir paróquia de setor de outra região', async () => {
         await expect(service.remove(1)).rejects.toThrow(
           'Você não tem permissão para gerenciar paróquias fora das suas regiões.',

@@ -179,22 +179,34 @@ export class ParoquiaService extends BaseService {
       throw new ConflictException(MENSAGEM_PAROQUIA_COM_COMUNIDADES);
     }
 
-    try {
-      const result = await this.prisma.$transaction(async (transaction) => {
-        const paroquia = await transaction.paroquia.delete({
-          where: { id },
-          select: PAROQUIA_SELECT,
-        });
+    const result = await this.prisma.$transaction(async (transaction) => {
+      const paroquia = await this.deleteParoquia(transaction, id);
 
-        await transaction.endereco.delete({
-          where: { id: paroquia.endereco.id },
-        });
-
-        return paroquia;
+      await transaction.endereco.delete({
+        where: { id: paroquia.endereco.id },
       });
 
-      this.logger.log(`Paroquia id ${id} removida com sucesso`);
-      return serializeParoquia(result);
+      return paroquia;
+    });
+
+    this.logger.log(`Paroquia id ${id} removida com sucesso`);
+    return serializeParoquia(result);
+  }
+
+  /**
+   * Só a exclusão da paróquia pode falhar por comunidades vinculadas (FK
+   * `comunidade.paroquia`). O erro de referência do endereço tem outra causa e
+   * deve seguir para o filtro sem ser rotulado como conflito de comunidade.
+   */
+  private async deleteParoquia(
+    transaction: Prisma.TransactionClient,
+    id: number,
+  ) {
+    try {
+      return await transaction.paroquia.delete({
+        where: { id },
+        select: PAROQUIA_SELECT,
+      });
     } catch (error) {
       // Corrida entre a contagem e a exclusão: a FK `Restrict` bloqueia no banco.
       if ((error as { code?: string })?.code === 'P2003') {
