@@ -30,17 +30,22 @@ O sistema SHALL responder 404 quando `DELETE /paroquia/:id` receber o id de uma 
 - **WHEN** um usuário com permissão de exclusão chama `DELETE /paroquia/:id` com um id de paróquia inexistente
 - **THEN** o sistema responde 404 com `message` `O registro de 'Paroquia' não foi encontrado.` e `statusCode` 404
 
-### Requirement: Cascata de exclusão das comunidades
+### Requirement: Exclusão bloqueada quando há comunidades
 
-Ao excluir uma paróquia, o sistema SHALL remover automaticamente todas as comunidades vinculadas a ela, e SHALL remover também os registros dependentes dessas comunidades (históricos, vínculos de pessoas e etapas).
+O sistema SHALL impedir a exclusão de uma paróquia que possua ao menos uma comunidade vinculada, respondendo `409 Conflict` sem remover a paróquia, as comunidades ou seus registros dependentes.
 
-#### Scenario: Comunidades vinculadas removidas
-- **WHEN** uma paróquia que possui comunidades vinculadas é excluída
-- **THEN** as comunidades vinculadas deixam de existir e a consulta a qualquer uma delas responde 404
+#### Scenario: Exclusão de paróquia com comunidade é bloqueada
+- **WHEN** um usuário com permissão de exclusão chama `DELETE /paroquia/:id` para uma paróquia que possui ao menos uma comunidade
+- **THEN** o sistema responde 409 com `error` `Conflict` e `statusCode` 409
+- **AND** a paróquia e a comunidade permanecem existentes
 
-#### Scenario: Registros dependentes das comunidades removidos
-- **WHEN** uma paróquia cujas comunidades possuem históricos, vínculos de pessoas ou etapas é excluída
-- **THEN** os históricos, vínculos de pessoas e etapas dessas comunidades também deixam de existir
+#### Scenario: Bloqueio preserva os dependentes das comunidades
+- **WHEN** a paróquia possui comunidade com históricos, vínculos de pessoas ou etapas
+- **THEN** a exclusão é bloqueada e todos esses registros permanecem existentes
+
+#### Scenario: Exclusão de paróquia sem comunidades
+- **WHEN** um usuário com permissão de exclusão chama `DELETE /paroquia/:id` para uma paróquia sem comunidades
+- **THEN** o sistema responde 200 e a paróquia e o endereço vinculado são removidos
 
 ### Requirement: Permissão de exclusão
 
