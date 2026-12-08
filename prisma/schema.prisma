@@ -129,15 +129,17 @@ model pessoa {
 model bispo {
   id              Int       @id @default(autoincrement())
   nome            String    @db.VarChar(100)
-  tituloEclesial  String    @db.VarChar(50)
+  tituloEclesial  String?   @db.VarChar(50)
   dataNascimento  DateTime?
-  funcaoNaDiocese String    @db.VarChar(100)
+  funcaoNaDiocese String?   @db.VarChar(100)
   numeroTelefone  String?   @db.VarChar(20)
   tipoTelefone    String?   @db.VarChar(20)
   email           String?   @db.VarChar(100)
   observacao      String?   @db.VarChar(250)
   pessoaId        Int?
   pessoa          pessoa?   @relation(fields: [pessoaId], references: [id], onDelete: SetNull)
+  dioceseId       Int?
+  diocese         diocese?  @relation("BispoDiocese", fields: [dioceseId], references: [id], onDelete: SetNull)
   cadastradoPorId String?
   atualizadoPorId String?
   cadastradoPor   user?     @relation("BispoCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
@@ -145,6 +147,8 @@ model bispo {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @default(now()) @updatedAt
 
+  @@unique([pessoaId])
+  @@index([dioceseId])
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
 }
@@ -152,7 +156,8 @@ model bispo {
 model presbitero {
   id              Int       @id @default(autoincrement())
   nome            String    @db.VarChar(100)
-  funcaoParoquial String    @db.VarChar(50)
+  nomeConhecido   String?   @db.VarChar(100)
+  funcaoParoquial String?   @db.VarChar(50)
   dataNascimento  DateTime?
   numeroTelefone  String?   @db.VarChar(20)
   tipoTelefone    String?   @db.VarChar(20)
@@ -160,6 +165,8 @@ model presbitero {
   observacao      String?   @db.VarChar(250)
   pessoaId        Int?
   pessoa          pessoa?   @relation(fields: [pessoaId], references: [id], onDelete: SetNull)
+  paroquiaId      Int?
+  paroquia        paroquia? @relation("PresbiteroParoquia", fields: [paroquiaId], references: [id], onDelete: SetNull)
   cadastradoPorId String?
   atualizadoPorId String?
   cadastradoPor   user?     @relation("PresbiteroCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
@@ -167,6 +174,8 @@ model presbitero {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @default(now()) @updatedAt
 
+  @@unique([pessoaId])
+  @@index([paroquiaId])
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
 }
@@ -304,6 +313,7 @@ model diocese {
   tipoDiocese       tipoDiocese       @relation(fields: [tipoDioceseId], references: [id])
   localidade        localidade[]
   paroquias         paroquia[]
+  bispos            bispo[]           @relation("BispoDiocese")
   pessoasVisitantes pessoaVisitante[] @relation("PessoaVisitanteDiocese")
   cadastradoPorId   String?
   atualizadoPorId   String?
@@ -321,6 +331,7 @@ model paroquia {
   descricao         String            @db.VarChar(50)
   setorId           Int
   comunidades       comunidade[]
+  presbiteros       presbitero[]      @relation("PresbiteroParoquia")
   pessoasVisitantes pessoaVisitante[] @relation("PessoaVisitanteParoquia")
   diocese           diocese           @relation(fields: [dioceseId], references: [id])
   endereco          endereco          @relation(fields: [enderecoId], references: [id])

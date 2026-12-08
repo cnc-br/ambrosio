@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { BaseService } from 'src/commons/base.service.js';
+import { normalizarTexto } from 'src/commons/utils/normalizar-texto.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import {
   Prisma,
@@ -43,8 +44,8 @@ export class PessoaVisitanteService extends BaseService {
     await this.validarLocalizacaoExiste(localizacao);
 
     const visitante = await this.pessoaVisitanteRepository.create({
-      nome: this.normalizarTexto(createPessoaVisitanteDto.nome, 'nome'),
-      descricao: this.normalizarTexto(
+      nome: normalizarTexto(createPessoaVisitanteDto.nome, 'nome'),
+      descricao: normalizarTexto(
         createPessoaVisitanteDto.descricao,
         'descricao',
       ),
@@ -93,10 +94,10 @@ export class PessoaVisitanteService extends BaseService {
     };
 
     if (updatePessoaVisitanteDto.nome !== undefined) {
-      data.nome = this.normalizarTexto(updatePessoaVisitanteDto.nome, 'nome');
+      data.nome = normalizarTexto(updatePessoaVisitanteDto.nome, 'nome');
     }
     if (updatePessoaVisitanteDto.descricao !== undefined) {
-      data.descricao = this.normalizarTexto(
+      data.descricao = normalizarTexto(
         updatePessoaVisitanteDto.descricao,
         'descricao',
       );
@@ -194,13 +195,4 @@ export class PessoaVisitanteService extends BaseService {
     }
   }
 
-  private normalizarTexto(valor: string, campo: string): string {
-    const normalizado = valor.trim();
-
-    if (normalizado.length === 0) {
-      throw new BadRequestException(`O campo '${campo}' não pode ser vazio.`);
-    }
-
-    return normalizado;
-  }
 }

@@ -42,4 +42,30 @@ describe('PrismaExceptionsFilter', () => {
       }),
     );
   });
+
+  it.each([
+    ['bispo', 'Bispo'],
+    ['presbitero', 'Presbítero'],
+  ])('traduz P2025 de %s para %s', (modelName, nome) => {
+    const filter = new PrismaExceptionsFilter();
+    const { host, status, json } = criarHost();
+    const exception = new Prisma.PrismaClientKnownRequestError(
+      'An operation failed because it depends on one or more records that were required but not found.',
+      {
+        code: 'P2025',
+        clientVersion: '7.10.1',
+        meta: { modelName },
+      },
+    );
+
+    filter.catch(exception, host);
+
+    expect(status).toHaveBeenCalledWith(404);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 404,
+        message: `O registro de '${nome}' não foi encontrado.`,
+      }),
+    );
+  });
 });

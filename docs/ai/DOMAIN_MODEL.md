@@ -18,6 +18,14 @@ Responsavel por guardar dados de endereço de uma pessoa, de uma paroquia, de um
 
 Uma pessoa pode ter mais de um endereço, mas locais fixos somente podem ter um unico endereço.
 
+### Bispo e Presbítero
+São cadastros eclesiásticos próprios, separados de `pessoa`, usados principalmente para pessoas que não fazem parte do Caminho Neocatecumenal.
+
+- **Bispo**: pertence a uma **diocese** (`dioceseId` opcional). Não possui vínculo direto com paróquia. Quando caminha em uma comunidade, a paróquia é derivada do vínculo da pessoa com a comunidade.
+- **Presbítero**: pode ter uma **paróquia de trabalho** (`paroquiaId` opcional), onde celebra ou atua como vigário. Essa paróquia pode ser diferente da paróquia da comunidade em que ele caminha.
+- Ambos podem ter `pessoaId` opcional, preenchido automaticamente quando a pessoa é criada com situação religiosa correspondente. O vínculo com a comunidade e com a paróquia da comunidade vem sempre de `pessoa`, não do cadastro de clero.
+- A ausência de diocese/paróquia é válida: os campos são opcionais e podem ser completados depois.
+
 ### Situacao Religiosa
 - Padres, Bispos e Padres por exemplo são apenas masculino. Por isso tem sexo unico
 - Leigos podem ser Feminino ou masculino

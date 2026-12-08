@@ -28,3 +28,9 @@ Circunscrição eclesiástica. Pode ter várias paroquias.
 
 ## Paroquia
 Pertence a uma Diocese. Dentro e cada paroquia pode e deve ter uma ou mais de uma comunidade com membros.
+
+## Bispo
+Autoridade eclesiástica que pertence a uma **diocese**, não a uma paróquia. Pode caminhar em uma comunidade; nesse caso, a paróquia é a da comunidade, derivada do vínculo da pessoa com a comunidade. O cadastro de bispo guarda a diocese e os dados específicos do episcopado.
+
+## Presbítero
+Padre. Pode caminhar em uma comunidade de uma paróquia e, ao mesmo tempo, celebrar ou trabalhar como vigário em **outra paróquia**. O cadastro de presbítero guarda a paróquia de trabalho; a paróquia da comunidade vem do vínculo da pessoa com a comunidade.
