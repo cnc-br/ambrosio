@@ -118,8 +118,55 @@ model pessoa {
   atualizadoPor        user?              @relation("PessoaAtualizadaPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @default(now()) @updatedAt
+  bispos               bispo[]
+  presbiteros          presbitero[]
 
   @@index([externalId])
+  @@index([cadastradoPorId])
+  @@index([atualizadoPorId])
+}
+
+model bispo {
+  id              Int       @id @default(autoincrement())
+  nome            String    @db.VarChar(100)
+  tituloEclesial  String    @db.VarChar(50)
+  dataNascimento  DateTime?
+  funcaoNaDiocese String    @db.VarChar(100)
+  numeroTelefone  String?   @db.VarChar(20)
+  tipoTelefone    String?   @db.VarChar(20)
+  email           String?   @db.VarChar(100)
+  observacao      String?   @db.VarChar(250)
+  pessoaId        Int?
+  pessoa          pessoa?   @relation(fields: [pessoaId], references: [id], onDelete: SetNull)
+  cadastradoPorId String?
+  atualizadoPorId String?
+  cadastradoPor   user?     @relation("BispoCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor   user?     @relation("BispoAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  @@index([cadastradoPorId])
+  @@index([atualizadoPorId])
+}
+
+model presbitero {
+  id              Int       @id @default(autoincrement())
+  nome            String    @db.VarChar(100)
+  funcaoParoquial String    @db.VarChar(50)
+  dataNascimento  DateTime?
+  numeroTelefone  String?   @db.VarChar(20)
+  tipoTelefone    String?   @db.VarChar(20)
+  email           String?   @db.VarChar(100)
+  observacao      String?   @db.VarChar(250)
+  pessoaId        Int?
+  pessoa          pessoa?   @relation(fields: [pessoaId], references: [id], onDelete: SetNull)
+  cadastradoPorId String?
+  atualizadoPorId String?
+  cadastradoPor   user?     @relation("PresbiteroCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor   user?     @relation("PresbiteroAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
 }
@@ -472,6 +519,10 @@ model user {
   comunidadeHistoricosAtualizados comunidadeHistorico[] @relation("ComunidadeHistoricoAtualizadoPor")
   avisosCadastrados               aviso[]               @relation("AvisoCadastradoPor")
   avisosAtualizados               aviso[]               @relation("AvisoAtualizadoPor")
+  bisposCadastrados               bispo[]               @relation("BispoCadastradoPor")
+  bisposAtualizados               bispo[]               @relation("BispoAtualizadoPor")
+  presbiterosCadastrados          presbitero[]          @relation("PresbiteroCadastradoPor")
+  presbiterosAtualizados          presbitero[]          @relation("PresbiteroAtualizadoPor")
 }
 
 model usuarioParoquia {
