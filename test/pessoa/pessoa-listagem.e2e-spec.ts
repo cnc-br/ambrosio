@@ -17,11 +17,17 @@ describe('PessoaListagem (e2e)', () => {
   let token = '';
   let pessoaId = 0;
   let visitanteAtivoId = 0;
+  let bispoId = 0;
+  let presbiteroId = 0;
   let externalId = '';
   let cpf = '';
   let nomePessoa = '';
   let nomeVisitanteAtivo = '';
   let nomeVisitanteInativo = '';
+  let nomeBispo = '';
+  let nomePresbitero = '';
+  let nomeBispoVinculado = '';
+  let nomePresbiteroVinculado = '';
   let paroquiaVisitanteId = 0;
   let dioceseVisitanteId = 0;
 
@@ -70,6 +76,10 @@ describe('PessoaListagem (e2e)', () => {
     nomePessoa = `Pessoa Listagem ${sufixo}`;
     nomeVisitanteAtivo = `Padre Listagem ${sufixo}`;
     nomeVisitanteInativo = `Bispo Inativo ${sufixo}`;
+    nomeBispo = `Dom Bispo ${sufixo}`;
+    nomePresbitero = `Padre Presbitero ${sufixo}`;
+    nomeBispoVinculado = `Dom Vinculado ${sufixo}`;
+    nomePresbiteroVinculado = `Padre Vinculado ${sufixo}`;
 
     const external = externalPessoaMock(externalId, nomePessoa, cpf);
     mockSaoPedroPessoaService.findAllPessoas.mockResolvedValue([external]);
@@ -117,18 +127,60 @@ describe('PessoaListagem (e2e)', () => {
         tipo: 'BISPO',
         dioceseId: dioceseVisitanteId,
         ativo: false,
+        createdAt: new Date('2099-01-07T00:00:00.000Z'),
+      },
+    });
+
+    const bispo = await prisma.bispo.create({
+      data: {
+        nome: nomeBispo,
+        tituloEclesial: 'BISPO',
+        funcaoNaDiocese: 'Bispo auxiliar',
+        dioceseId: dioceseVisitanteId,
         createdAt: new Date('2099-01-03T00:00:00.000Z'),
+      },
+    });
+    bispoId = bispo.id;
+
+    const presbitero = await prisma.presbitero.create({
+      data: {
+        nome: nomePresbitero,
+        nomeConhecido: 'Padre Presbitero',
+        funcaoParoquial: 'PAROCO',
+        paroquiaId: paroquiaVisitanteId,
+        createdAt: new Date('2099-01-04T00:00:00.000Z'),
+      },
+    });
+    presbiteroId = presbitero.id;
+
+    await prisma.bispo.create({
+      data: {
+        nome: nomeBispoVinculado,
+        pessoaId,
+        dioceseId: dioceseVisitanteId,
+        createdAt: new Date('2099-01-05T00:00:00.000Z'),
+      },
+    });
+
+    await prisma.presbitero.create({
+      data: {
+        nome: nomePresbiteroVinculado,
+        pessoaId,
+        paroquiaId: paroquiaVisitanteId,
+        createdAt: new Date('2099-01-06T00:00:00.000Z'),
       },
     });
   });
 
   afterAll(async () => {
+    await prisma.bispo.deleteMany();
+    await prisma.presbitero.deleteMany();
     await prisma.pessoaVisitante.deleteMany();
     await prisma.pessoa.deleteMany({ where: { id: pessoaId } });
     await app.close();
   });
 
-  it(`/${principal} (GET) - 200 | lista pessoas e visitantes com origem`, async () => {
+  it(`/${principal} (GET) - 200 | lista pessoas, visitantes, bispos e presbiteros com origem`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?page=1&limit=10`)
       .set('Authorization', `Bearer ${token}`);
@@ -140,6 +192,14 @@ describe('PessoaListagem (e2e)', () => {
       (item: { origem: string; nome?: string }) =>
         item.origem === 'PESSOA_VISITANTE' &&
         item.nome === nomeVisitanteAtivo,
+    );
+    const itemBispo = response.body.data.find(
+      (item: { origem: string; nome?: string }) =>
+        item.origem === 'BISPO' && item.nome === nomeBispo,
+    );
+    const itemPresbitero = response.body.data.find(
+      (item: { origem: string; nome?: string }) =>
+        item.origem === 'PRESBITERO' && item.nome === nomePresbitero,
     );
     const itemPessoa = response.body.data.find(
       (item: { origem: string; id: number }) =>
@@ -162,6 +222,30 @@ describe('PessoaListagem (e2e)', () => {
     );
     expect(itemVisitante).not.toHaveProperty('paroquiaId');
     expect(itemVisitante).not.toHaveProperty('dioceseId');
+    expect(itemBispo).toEqual(
+      expect.objectContaining({
+        id: bispoId,
+        nome: nomeBispo,
+        tituloEclesial: 'BISPO',
+        funcaoNaDiocese: 'Bispo auxiliar',
+        diocese: expect.objectContaining({ id: dioceseVisitanteId }),
+        origem: 'BISPO',
+      }),
+    );
+    expect(itemBispo).not.toHaveProperty('dioceseId');
+    expect(itemBispo).not.toHaveProperty('pessoaId');
+    expect(itemPresbitero).toEqual(
+      expect.objectContaining({
+        id: presbiteroId,
+        nome: nomePresbitero,
+        nomeConhecido: 'Padre Presbitero',
+        funcaoParoquial: 'PAROCO',
+        paroquia: expect.objectContaining({ id: paroquiaVisitanteId }),
+        origem: 'PRESBITERO',
+      }),
+    );
+    expect(itemPresbitero).not.toHaveProperty('paroquiaId');
+    expect(itemPresbitero).not.toHaveProperty('pessoaId');
     expect(itemPessoa).toEqual(
       expect.objectContaining({
         id: pessoaId,
@@ -171,17 +255,16 @@ describe('PessoaListagem (e2e)', () => {
     );
   });
 
-  it(`/${principal} (GET) - 200 | visitante inativo nao aparece`, async () => {
+  it(`/${principal} (GET) - 200 | visitante inativo e clero vinculado nao aparecem`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?page=1&limit=50`)
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
-    expect(
-      response.body.data.some(
-        (item: { nome?: string }) => item.nome === nomeVisitanteInativo,
-      ),
-    ).toBe(false);
+    const nomes = response.body.data.map((item: { nome?: string }) => item.nome);
+    expect(nomes).not.toContain(nomeVisitanteInativo);
+    expect(nomes).not.toContain(nomeBispoVinculado);
+    expect(nomes).not.toContain(nomePresbiteroVinculado);
   });
 
   it(`/${principal} (GET) - 200 | paginacao unificada por createdAt`, async () => {
@@ -198,16 +281,16 @@ describe('PessoaListagem (e2e)', () => {
     expect(segundaPagina.body.data).toHaveLength(1);
     expect(primeiraPagina.body.data[0]).toEqual(
       expect.objectContaining({
-        id: visitanteAtivoId,
-        origem: 'PESSOA_VISITANTE',
+        id: presbiteroId,
+        origem: 'PRESBITERO',
       }),
     );
     expect(segundaPagina.body.data[0]).toEqual(
-      expect.objectContaining({ id: pessoaId, origem: 'PESSOA' }),
+      expect.objectContaining({ id: bispoId, origem: 'BISPO' }),
     );
   });
 
-  it(`/${principal} (GET) - 200 | filtro por cpf nao retorna visitantes`, async () => {
+  it(`/${principal} (GET) - 200 | filtro por cpf nao retorna clero nem visitantes`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?cpf=${cpf}`)
       .set('Authorization', `Bearer ${token}`);
@@ -219,7 +302,7 @@ describe('PessoaListagem (e2e)', () => {
     expect(response.body.data.origem).not.toBe('PESSOA_VISITANTE');
   });
 
-  it(`/${principal} (GET) - 200 | filtro por externalId nao retorna visitantes`, async () => {
+  it(`/${principal} (GET) - 200 | filtro por externalId nao retorna clero nem visitantes`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?externalId=${externalId}`)
       .set('Authorization', `Bearer ${token}`);

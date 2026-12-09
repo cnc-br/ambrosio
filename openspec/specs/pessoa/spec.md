@@ -278,9 +278,33 @@ O sistema SHALL permitir que `SECRETARIA_PAROQUIA` liste cônjuges por `GET /pes
 - **WHEN** um usuário `SECRETARIA_PAROQUIA` vinculado à paróquia X chama `GET /pessoa/conjugue?sexo=M`
 - **THEN** a resposta contém apenas pessoas casadas sem cônjuge cujo vínculo ativo está na paróquia X
 
+### Requirement: Bispos e presbíteros na listagem de pessoas
+
+O sistema SHALL incluir bispos e presbíteros na resposta de `GET /pessoa`, junto das pessoas locais. Itens de clero SHALL conter `origem` com valor `BISPO` ou `PRESBITERO`. Bispos e presbíteros com `pessoaId` preenchido SHALL NOT ser repetidos, pois a pessoa correspondente já aparece com `origem` `PESSOA`.
+
+#### Scenario: Lista contém bispos e presbíteros
+
+- **WHEN** um usuário com permissão de leitura chama `GET /pessoa` e existem pessoas, bispos e presbíteros cadastrados
+- **THEN** a resposta contém itens com `origem` `PESSOA`, `BISPO` e `PRESBITERO`
+
+#### Scenario: Item de bispo tem os campos do bispo
+
+- **WHEN** `GET /pessoa` retorna um bispo sem vínculo com pessoa
+- **THEN** o item contém `id`, `nome`, os campos opcionais preenchidos do bispo, a `diocese` quando houver e `origem` igual a `BISPO`
+
+#### Scenario: Item de presbítero tem os campos do presbítero
+
+- **WHEN** `GET /pessoa` retorna um presbítero sem vínculo com pessoa
+- **THEN** o item contém `id`, `nome`, os campos opcionais preenchidos do presbítero, a `paroquia` de trabalho quando houver e `origem` igual a `PRESBITERO`
+
+#### Scenario: Registro vinculado não é duplicado
+
+- **WHEN** existe um bispo ou presbítero com `pessoaId` preenchido
+- **THEN** `GET /pessoa` retorna apenas o item da pessoa, com `origem` `PESSOA`, e não repete o mesmo indivíduo como `BISPO` ou `PRESBITERO`
+
 ### Requirement: Pessoas visitantes na listagem de pessoas
 
-O sistema SHALL incluir as pessoas visitantes ativas na resposta de `GET /pessoa`, junto das pessoas locais. Cada item da listagem SHALL conter `origem` com valor `PESSOA` ou `PESSOA_VISITANTE`.
+O sistema SHALL incluir as pessoas visitantes ativas na resposta de `GET /pessoa`, junto das pessoas locais. Cada item da listagem SHALL conter `origem` com valor `PESSOA`, `BISPO`, `PRESBITERO` ou `PESSOA_VISITANTE`.
 
 #### Scenario: Lista contém pessoas e visitantes
 

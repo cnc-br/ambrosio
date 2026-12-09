@@ -14,6 +14,8 @@ import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
 import { SaoPedroContatoService } from 'src/external/sao-pedro/sao-pedro-contato.service.js';
 import { PessoaVisitanteRepository } from 'src/pessoa/repositories/pessoa-visitante.repository.js';
+import { BispoRepository } from 'src/pessoa/repositories/bispo.repository.js';
+import { PresbiteroRepository } from 'src/pessoa/repositories/presbitero.repository.js';
 
 describe('PessoaService', () => {
   let service: PessoaService;
@@ -57,6 +59,12 @@ describe('PessoaService', () => {
   };
   const pessoaVisitanteRepositoryMock = {
     findManyAtivos: vi.fn().mockResolvedValue([]),
+  };
+  const bispoRepositoryMock = {
+    findManySemPessoa: vi.fn().mockResolvedValue([]),
+  };
+  const presbiteroRepositoryMock = {
+    findManySemPessoa: vi.fn().mockResolvedValue([]),
   };
 
   const externalPessoa = {
@@ -130,8 +138,56 @@ describe('PessoaService', () => {
     comunidades: [],
   };
 
+  const dioceseBispo = {
+    id: 2,
+    descricao: 'Diocese de Campinas',
+    tipoDiocese: { id: 1, descricao: 'Diocese' },
+    endereco: enderecoVisitante,
+  };
+
+  const bispoSemPessoa = {
+    id: 20,
+    nome: 'Dom Pedro',
+    tituloEclesial: 'BISPO',
+    dataNascimento: null,
+    funcaoNaDiocese: 'Bispo auxiliar',
+    numeroTelefone: null,
+    tipoTelefone: null,
+    email: 'dompedro@exemplo.com',
+    observacao: null,
+    dioceseId: 2,
+    diocese: dioceseBispo,
+    pessoaId: null,
+    cadastradoPorId: null,
+    atualizadoPorId: null,
+    createdAt: new Date('2026-02-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-02-01T00:00:00.000Z'),
+  };
+
+  const presbiteroSemPessoa = {
+    id: 30,
+    nome: 'Padre João',
+    nomeConhecido: 'João',
+    dataNascimento: null,
+    funcaoParoquial: 'PAROCO',
+    numeroTelefone: null,
+    tipoTelefone: null,
+    email: null,
+    observacao: null,
+    paroquiaId: 3,
+    paroquia: paroquiaVisitante,
+    pessoaId: null,
+    cadastradoPorId: null,
+    atualizadoPorId: null,
+    createdAt: new Date('2026-03-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-03-01T00:00:00.000Z'),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
+    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([]);
+    bispoRepositoryMock.findManySemPessoa.mockResolvedValue([]);
+    presbiteroRepositoryMock.findManySemPessoa.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -145,6 +201,14 @@ describe('PessoaService', () => {
         {
           provide: PessoaVisitanteRepository,
           useValue: pessoaVisitanteRepositoryMock,
+        },
+        {
+          provide: BispoRepository,
+          useValue: bispoRepositoryMock,
+        },
+        {
+          provide: PresbiteroRepository,
+          useValue: presbiteroRepositoryMock,
         },
         {
           provide: SituacaoReligiosaService,
@@ -733,6 +797,86 @@ describe('PessoaService', () => {
     expect(result).toHaveLength(1);
     expect(result[0]).toEqual(
       expect.objectContaining({ id: 10, origem: 'PESSOA_VISITANTE' }),
+    );
+  });
+
+  it('findAll inclui bispos e presbiteros com origem propria', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (service as any).abilityService.createForUser({
+      id: 1,
+      role: UserRoleEnum.ADMIN,
+    } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+
+    saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([externalPessoa]);
+    pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([pessoaLocal]);
+    bispoRepositoryMock.findManySemPessoa.mockResolvedValue([bispoSemPessoa]);
+    presbiteroRepositoryMock.findManySemPessoa.mockResolvedValue([
+      presbiteroSemPessoa,
+    ]);
+
+    const result = await service.findAll(1, 10);
+
+    expect(bispoRepositoryMock.findManySemPessoa).toHaveBeenCalledWith({
+      take: 10,
+    });
+    expect(presbiteroRepositoryMock.findManySemPessoa).toHaveBeenCalledWith({
+      take: 10,
+    });
+    expect(result.map((item) => item?.origem)).toEqual([
+      'PRESBITERO',
+      'BISPO',
+      'PESSOA',
+    ]);
+    expect(result[0]).toEqual({
+      id: 30,
+      nome: 'Padre João',
+      nomeConhecido: 'João',
+      funcaoParoquial: 'PAROCO',
+      paroquia: expect.objectContaining({
+        id: 3,
+        descricao: 'Paróquia São José',
+      }),
+      origem: 'PRESBITERO',
+    });
+    expect(result[0]).not.toHaveProperty('paroquiaId');
+    expect(result[0]).not.toHaveProperty('pessoaId');
+    expect(result[1]).toEqual({
+      id: 20,
+      nome: 'Dom Pedro',
+      tituloEclesial: 'BISPO',
+      funcaoNaDiocese: 'Bispo auxiliar',
+      email: 'dompedro@exemplo.com',
+      diocese: expect.objectContaining({
+        id: 2,
+        descricao: 'Diocese de Campinas',
+      }),
+      origem: 'BISPO',
+    });
+    expect(result[1]).not.toHaveProperty('dioceseId');
+    expect(result[1]).not.toHaveProperty('pessoaId');
+  });
+
+  it('findAll deduplica bispo e presbitero vinculados a uma pessoa', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (service as any).abilityService.createForUser({
+      id: 1,
+      role: UserRoleEnum.ADMIN,
+    } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+
+    saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([externalPessoa]);
+    pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([pessoaLocal]);
+    bispoRepositoryMock.findManySemPessoa.mockResolvedValue([
+      { ...bispoSemPessoa, pessoaId: pessoaLocal.id },
+    ]);
+    presbiteroRepositoryMock.findManySemPessoa.mockResolvedValue([
+      { ...presbiteroSemPessoa, pessoaId: pessoaLocal.id },
+    ]);
+
+    const result = await service.findAll(1, 10);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toEqual(
+      expect.objectContaining({ id: pessoaLocal.id, origem: 'PESSOA' }),
     );
   });
 
