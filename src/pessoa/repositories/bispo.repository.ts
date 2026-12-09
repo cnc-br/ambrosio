@@ -48,6 +48,10 @@ export class BispoRepository {
     });
   }
 
+  deleteByPessoaId(pessoaId: number) {
+    return this.prisma.bispo.deleteMany({ where: { pessoaId } });
+  }
+
   findManySemPessoa({ take }: { take: number }) {
     return this.prisma.bispo.findMany({
       where: { pessoaId: null },

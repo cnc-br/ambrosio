@@ -13,7 +13,6 @@ import {
   macroRegiao,
   paroquia,
   pessoa,
-  pessoaVisitante,
   presbitero,
   regiao,
   ScheduledJobExecution,
@@ -32,7 +31,6 @@ export type PermActions =
 export type PermissionResource =
   | Subjects<{
     pessoa: pessoa;
-    pessoaVisitante: pessoaVisitante;
     bispo: bispo;
     presbitero: presbitero;
     user: user;
@@ -161,7 +159,6 @@ const permissoesSecretaria = (
   escopo: EscopoSecretaria,
 ): PermissionRule[] => [
     { action: 'read', subject: 'pessoa' },
-    { action: 'read', subject: 'pessoaVisitante' },
     { action: 'read', subject: 'bispo' },
     { action: 'read', subject: 'presbitero' },
     { action: 'create', subject: 'pessoa' },
@@ -211,7 +208,6 @@ const aplicarPermissoes = (
 // TODO: renomear essa funcao para algo comum que todos podem acessar
 const grantReadPessoaDiocese: DefinePermissions = (user, { can }) => {
   can('read', 'pessoa');
-  can('read', 'pessoaVisitante');
   can('read', 'bispo');
   can('read', 'presbitero');
   can('read', 'diocese');
@@ -231,9 +227,6 @@ const secretariaPorRegiao: DefinePermissions = (user, builder) => {
     { action: 'create', subject: 'diocese' },
     { action: 'update', subject: 'diocese' },
     { action: 'delete', subject: 'diocese' },
-    { action: 'create', subject: 'pessoaVisitante' },
-    { action: 'update', subject: 'pessoaVisitante' },
-    { action: 'delete', subject: 'pessoaVisitante' },
     { action: 'create', subject: 'bispo' },
     { action: 'update', subject: 'bispo' },
     { action: 'delete', subject: 'bispo' },

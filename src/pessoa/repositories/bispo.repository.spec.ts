@@ -100,4 +100,15 @@ describe('BispoRepository', () => {
       select: DIOCESE_SELECT,
     });
   });
+
+  it('remove a projeção de bispo pelo pessoaId', async () => {
+    const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
+    const repository = new BispoRepository({
+      bispo: { deleteMany },
+    } as never);
+
+    await repository.deleteByPessoaId(10);
+
+    expect(deleteMany).toHaveBeenCalledWith({ where: { pessoaId: 10 } });
+  });
 });

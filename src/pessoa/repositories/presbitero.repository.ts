@@ -48,6 +48,10 @@ export class PresbiteroRepository {
     });
   }
 
+  deleteByPessoaId(pessoaId: number) {
+    return this.prisma.presbitero.deleteMany({ where: { pessoaId } });
+  }
+
   findManySemPessoa({ take }: { take: number }) {
     return this.prisma.presbitero.findMany({
       where: { pessoaId: null },

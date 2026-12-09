@@ -278,50 +278,99 @@ O sistema SHALL permitir que `SECRETARIA_PAROQUIA` liste cônjuges por `GET /pes
 - **WHEN** um usuário `SECRETARIA_PAROQUIA` vinculado à paróquia X chama `GET /pessoa/conjugue?sexo=M`
 - **THEN** a resposta contém apenas pessoas casadas sem cônjuge cujo vínculo ativo está na paróquia X
 
-### Requirement: Pessoas visitantes na listagem de pessoas
+### Requirement: Bispos e presbíteros na listagem de pessoas
 
-O sistema SHALL incluir as pessoas visitantes ativas na resposta de `GET /pessoa`, junto das pessoas locais. Cada item da listagem SHALL conter `origem` com valor `PESSOA` ou `PESSOA_VISITANTE`.
+O sistema SHALL incluir bispos e presbíteros na resposta de `GET /pessoa`, junto das pessoas locais. Itens de clero SHALL conter `origem` com valor `BISPO` ou `PRESBITERO`. Bispos e presbíteros com `pessoaId` preenchido SHALL NOT ser repetidos, pois a pessoa correspondente já aparece com `origem` `PESSOA`.
 
-#### Scenario: Lista contém pessoas e visitantes
+#### Scenario: Lista contém bispos e presbíteros
 
-- **WHEN** um usuário com permissão de leitura chama `GET /pessoa` e existem pessoas locais e pessoas visitantes ativas
-- **THEN** a resposta contém itens com `origem` `PESSOA` e itens com `origem` `PESSOA_VISITANTE`
+- **WHEN** um usuário com permissão de leitura chama `GET /pessoa` e existem pessoas, bispos e presbíteros cadastrados
+- **THEN** a resposta contém itens com `origem` `PESSOA`, `BISPO` e `PRESBITERO`
 
-#### Scenario: Item de pessoa preserva o formato atual
+#### Scenario: Item de bispo tem os campos do bispo
 
-- **WHEN** `GET /pessoa` retorna uma pessoa local
-- **THEN** o item mantém os campos atuais da pessoa e inclui `origem` igual a `PESSOA`
+- **WHEN** `GET /pessoa` retorna um bispo sem vínculo com pessoa
+- **THEN** o item contém `id`, `nome`, os campos opcionais preenchidos do bispo, a `diocese` quando houver e `origem` igual a `BISPO`
 
-#### Scenario: Item de visitante tem os campos da pessoa de fora
+#### Scenario: Item de presbítero tem os campos do presbítero
 
-- **WHEN** `GET /pessoa` retorna uma pessoa visitante
-- **THEN** o item contém `id`, `nome`, `descricao`, `tipo`, o objeto completo `diocese` ou `paroquia` e `origem` igual a `PESSOA_VISITANTE`
+- **WHEN** `GET /pessoa` retorna um presbítero sem vínculo com pessoa
+- **THEN** o item contém `id`, `nome`, os campos opcionais preenchidos do presbítero, a `paroquia` de trabalho quando houver e `origem` igual a `PRESBITERO`
 
-#### Scenario: Visitante inativo não aparece
+#### Scenario: Registro vinculado não é duplicado
 
-- **WHEN** uma pessoa visitante possui `ativo` igual a `false`
-- **THEN** ela não é retornada por `GET /pessoa`
+- **WHEN** existe um bispo ou presbítero com `pessoaId` preenchido
+- **THEN** `GET /pessoa` retorna apenas o item da pessoa, com `origem` `PESSOA`, e não repete o mesmo indivíduo como `BISPO` ou `PRESBITERO`
 
 ### Requirement: Paginação e filtros da listagem unificada
 
-O sistema SHALL aplicar `page` e `limit` sobre o conjunto unificado de pessoas e pessoas visitantes, ordenado por `createdAt` decrescente. Os filtros `cpf` e `externalId` SHALL continuar restritos a `pessoa` e SHALL NOT retornar pessoas visitantes.
+O sistema SHALL aplicar `page` e `limit` sobre o conjunto unificado de pessoas, bispos e presbíteros, ordenado por `createdAt` decrescente. Os filtros `cpf` e `externalId` SHALL continuar restritos a `pessoa` e SHALL NOT retornar bispos nem presbíteros.
 
 #### Scenario: Paginação considera as duas origens
 
 - **WHEN** um usuário chama `GET /pessoa?page=1&limit=1` e depois `GET /pessoa?page=2&limit=1`
-- **THEN** cada resposta contém no máximo um item e os itens das duas páginas são distintos
+- **THEN** cada resposta contém no máximo um item e os itens das duas páginas são distintos, considerando pessoas, bispos e presbíteros
 
 #### Scenario: Ordem por cadastro mais recente
 
-- **WHEN** existe uma pessoa local cadastrada antes de uma pessoa visitante
-- **THEN** `GET /pessoa?page=1&limit=1` retorna a pessoa visitante e `GET /pessoa?page=2&limit=1` retorna a pessoa local
+- **WHEN** existe uma pessoa local cadastrada antes de um bispo
+- **THEN** `GET /pessoa?page=1&limit=1` retorna o bispo e `GET /pessoa?page=2&limit=1` retorna a pessoa
 
 #### Scenario: Filtro por CPF não retorna visitantes
 
-- **WHEN** um usuário chama `GET /pessoa?cpf=<cpf>` e existem pessoas visitantes ativas
-- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `PESSOA_VISITANTE`
+- **WHEN** um usuário chama `GET /pessoa?cpf=<cpf>`
+- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `BISPO` ou `PRESBITERO`
 
 #### Scenario: Filtro por externalId não retorna visitantes
 
-- **WHEN** um usuário chama `GET /pessoa?externalId=<externalId>` e existem pessoas visitantes ativas
-- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `PESSOA_VISITANTE`
+- **WHEN** um usuário chama `GET /pessoa?externalId=<externalId>`
+- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `BISPO` ou `PRESBITERO`
+
+### Requirement: Cadastro automático de bispo ou presbítero a partir de pessoa
+
+O sistema SHALL, ao criar uma pessoa por `POST /pessoa`, criar também um registro em `bispo` ou `presbitero` conforme a `situacaoReligiosa` efetiva: `Bispo`, `Papa` ou `Cardeal` geram `bispo`; `Presbítero` ou `Diácono` geram `presbitero`. O registro SHALL receber o `nome` da pessoa e o `pessoaId`; os demais campos SHALL ficar nulos. A sincronização SHALL ocorrer apenas na criação e SHALL NOT duplicar um registro já existente para o mesmo `pessoaId`.
+
+#### Scenario: Pessoa com situação de bispo
+
+- **WHEN** uma pessoa é criada por `POST /pessoa` com `situacaoReligiosa` `Bispo`, `Papa` ou `Cardeal`
+- **THEN** o sistema cria também um registro em `bispo` com o `nome` da pessoa e `pessoaId` preenchido
+
+#### Scenario: Pessoa com situação de presbítero
+
+- **WHEN** uma pessoa é criada por `POST /pessoa` com `situacaoReligiosa` `Presbítero` ou `Diácono`
+- **THEN** o sistema cria também um registro em `presbitero` com o `nome` da pessoa e `pessoaId` preenchido
+
+#### Scenario: Pessoa com outra situação religiosa
+
+- **WHEN** uma pessoa é criada por `POST /pessoa` com `situacaoReligiosa` diferente das situações mapeadas
+- **THEN** o sistema não cria registro em `bispo` nem em `presbitero`
+
+#### Scenario: Projeção não preenche localização eclesiástica
+
+- **WHEN** uma pessoa com situação de bispo ou presbítero é criada por `POST /pessoa?comunidadeId=N`
+- **THEN** o `bispo` é criado com `dioceseId` nulo e o `presbitero` com `paroquiaId` nulo; a paróquia da comunidade é derivada do vínculo da pessoa com a comunidade e a paróquia de trabalho do presbítero pode ser preenchida depois
+
+#### Scenario: Arcebispo não é mapeado
+
+- **WHEN** uma pessoa é criada por `POST /pessoa` com `situacaoReligiosa` `Arcebispo`
+- **THEN** o sistema não cria registro em `bispo` nem em `presbitero`, conforme o mapeamento aprovado nesta change
+
+#### Scenario: Sincronização não duplica registro
+
+- **WHEN** já existe um registro em `bispo` ou `presbitero` com o `pessoaId` da pessoa sendo criada
+- **THEN** o sistema não cria um segundo registro para o mesmo `pessoaId`
+
+#### Scenario: Patch não sincroniza
+
+- **WHEN** a `situacaoReligiosa` de uma pessoa existente é alterada por `PATCH /pessoa/:id` para uma situação mapeada
+- **THEN** o sistema não cria nem altera registros em `bispo` ou `presbitero`
+
+#### Scenario: Falha na projeção não deixa pessoa órfã
+
+- **WHEN** a criação do registro em `bispo` ou `presbitero` falha durante o `POST /pessoa`
+- **THEN** o sistema responde com erro e não mantém a pessoa local sem o registro eclesiástico correspondente
+
+#### Scenario: Falha no vínculo com comunidade não deixa projeção órfã
+
+- **WHEN** o `POST /pessoa` cria a pessoa e a projeção de clero, mas o vínculo com a comunidade falha
+- **THEN** o sistema desfaz a pessoa e a projeção, sem deixar registro de bispo ou presbítero com `pessoaId` nulo
