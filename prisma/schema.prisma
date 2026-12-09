@@ -303,46 +303,44 @@ model tipoDiocese {
 }
 
 model diocese {
-  id                Int               @id @default(autoincrement())
-  tipoDioceseId     Int
-  descricao         String            @db.VarChar(90)
-  enderecoId        Int
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @default(now()) @updatedAt
-  endereco          endereco          @relation(fields: [enderecoId], references: [id])
-  tipoDiocese       tipoDiocese       @relation(fields: [tipoDioceseId], references: [id])
-  localidade        localidade[]
-  paroquias         paroquia[]
-  bispos            bispo[]           @relation("BispoDiocese")
-  pessoasVisitantes pessoaVisitante[] @relation("PessoaVisitanteDiocese")
-  cadastradoPorId   String?
-  atualizadoPorId   String?
-  cadastradoPor     user?             @relation("DioceseCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor     user?             @relation("DioceseAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  id              Int          @id @default(autoincrement())
+  tipoDioceseId   Int
+  descricao       String       @db.VarChar(90)
+  enderecoId      Int
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @default(now()) @updatedAt
+  endereco        endereco     @relation(fields: [enderecoId], references: [id])
+  tipoDiocese     tipoDiocese  @relation(fields: [tipoDioceseId], references: [id])
+  localidade      localidade[]
+  paroquias       paroquia[]
+  bispos          bispo[]      @relation("BispoDiocese")
+  cadastradoPorId String?
+  atualizadoPorId String?
+  cadastradoPor   user?        @relation("DioceseCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor   user?        @relation("DioceseAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
 
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
 }
 
 model paroquia {
-  id                Int               @id @default(autoincrement())
-  enderecoId        Int
-  dioceseId         Int
-  descricao         String            @db.VarChar(50)
-  setorId           Int
-  comunidades       comunidade[]
-  presbiteros       presbitero[]      @relation("PresbiteroParoquia")
-  pessoasVisitantes pessoaVisitante[] @relation("PessoaVisitanteParoquia")
-  diocese           diocese           @relation(fields: [dioceseId], references: [id])
-  endereco          endereco          @relation(fields: [enderecoId], references: [id])
-  setor             setor             @relation(fields: [setorId], references: [id])
-  usuarioParoquias  usuarioParoquia[]
-  cadastradoPorId   String?
-  atualizadoPorId   String?
-  cadastradoPor     user?             @relation("ParoquiaCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor     user?             @relation("ParoquiaAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @default(now()) @updatedAt
+  id               Int               @id @default(autoincrement())
+  enderecoId       Int
+  dioceseId        Int
+  descricao        String            @db.VarChar(50)
+  setorId          Int
+  comunidades      comunidade[]
+  presbiteros      presbitero[]      @relation("PresbiteroParoquia")
+  diocese          diocese           @relation(fields: [dioceseId], references: [id])
+  endereco         endereco          @relation(fields: [enderecoId], references: [id])
+  setor            setor             @relation(fields: [setorId], references: [id])
+  usuarioParoquias usuarioParoquia[]
+  cadastradoPorId  String?
+  atualizadoPorId  String?
+  cadastradoPor    user?             @relation("ParoquiaCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor    user?             @relation("ParoquiaAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @default(now()) @updatedAt
 
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
@@ -468,8 +466,6 @@ model user {
   pessoa                          pessoa?               @relation(fields: [pessoaId], references: [id])
   pessoasCadastradas              pessoa[]              @relation("PessoaCadastradaPor")
   pessoasAtualizadas              pessoa[]              @relation("PessoaAtualizadaPor")
-  pessoasVisitantesCadastradas    pessoaVisitante[]     @relation("PessoaVisitanteCadastradoPor")
-  pessoasVisitantesAtualizadas    pessoaVisitante[]     @relation("PessoaVisitanteAtualizadoPor")
   resetPasswordToken              String?
   resetPasswordExpires            DateTime?
   usuarioParoquias                usuarioParoquia[]
@@ -710,31 +706,6 @@ model aviso {
   @@index([atualizadoPorId])
 }
 
-model pessoaVisitante {
-  id              Int                 @id @default(autoincrement())
-  nome            String              @db.VarChar(150)
-  descricao       String              @db.VarChar(255)
-  tipo            tipoPessoaVisitante
-  ativo           Boolean             @default(true)
-  dioceseId       Int?
-  paroquiaId      Int?
-  diocese         diocese?            @relation("PessoaVisitanteDiocese", fields: [dioceseId], references: [id], onDelete: SetNull)
-  paroquia        paroquia?           @relation("PessoaVisitanteParoquia", fields: [paroquiaId], references: [id], onDelete: SetNull)
-  cadastradoPorId String?
-  atualizadoPorId String?
-  cadastradoPor   user?               @relation("PessoaVisitanteCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor   user?               @relation("PessoaVisitanteAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @default(now()) @updatedAt
-
-  @@index([ativo])
-  @@index([tipo])
-  @@index([dioceseId])
-  @@index([paroquiaId])
-  @@index([cadastradoPorId])
-  @@index([atualizadoPorId])
-}
-
 enum parteEtapaEnum {
   PRE_CATECUMENATO
   CATECUMENATO
@@ -750,11 +721,6 @@ enum tipoCarismaEnum {
   SERVICO
   VINCULADO
   PRIMITIVO
-}
-
-enum tipoPessoaVisitante {
-  PADRE
-  BISPO
 }
 
 enum roles {

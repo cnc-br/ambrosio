@@ -111,12 +111,6 @@ describe('CaslAbilityService', () => {
       }
     });
 
-    it('lê pessoa visitante, mas não gerencia', () => {
-      expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
-      expect(service.ability.can('create', 'pessoaVisitante')).toBe(false);
-      expect(service.ability.can('update', 'pessoaVisitante')).toBe(false);
-      expect(service.ability.can('delete', 'pessoaVisitante')).toBe(false);
-    });
 
     it.each(['bispo', 'presbitero'] as const)(
       'lê %s, mas não gerencia',
@@ -208,12 +202,6 @@ describe('CaslAbilityService', () => {
       }
     });
 
-    it('gerencia pessoa visitante (CRUD)', () => {
-      expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
-      expect(service.ability.can('create', 'pessoaVisitante')).toBe(true);
-      expect(service.ability.can('update', 'pessoaVisitante')).toBe(true);
-      expect(service.ability.can('delete', 'pessoaVisitante')).toBe(true);
-    });
 
     it.each(['bispo', 'presbitero'] as const)(
       'gerencia %s (CRUD)',
@@ -246,10 +234,6 @@ describe('CaslAbilityService', () => {
       usuario('usuario-nao-identificado', UserRoleEnum.NAO_IDENTIFICADO),
     );
 
-    expect(service.ability.can('read', 'pessoaVisitante')).toBe(false);
-    expect(service.ability.can('create', 'pessoaVisitante')).toBe(false);
-    expect(service.ability.can('update', 'pessoaVisitante')).toBe(false);
-    expect(service.ability.can('delete', 'pessoaVisitante')).toBe(false);
   });
 
   it.each(['bispo', 'presbitero'] as const)(
@@ -271,10 +255,6 @@ describe('CaslAbilityService', () => {
       usuario('usuario-catequista', UserRoleEnum.CATEQUISTA_PAROQUIA),
     );
 
-    expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
-    expect(service.ability.can('create', 'pessoaVisitante')).toBe(false);
-    expect(service.ability.can('update', 'pessoaVisitante')).toBe(false);
-    expect(service.ability.can('delete', 'pessoaVisitante')).toBe(false);
   });
 
   it.each(['bispo', 'presbitero'] as const)(
@@ -294,10 +274,6 @@ describe('CaslAbilityService', () => {
   it('permite ao ADMIN gerenciar pessoa visitante', () => {
     service.createForUser(usuario('usuario-admin', UserRoleEnum.ADMIN));
 
-    expect(service.ability.can('read', 'pessoaVisitante')).toBe(true);
-    expect(service.ability.can('create', 'pessoaVisitante')).toBe(true);
-    expect(service.ability.can('update', 'pessoaVisitante')).toBe(true);
-    expect(service.ability.can('delete', 'pessoaVisitante')).toBe(true);
   });
 
   it.each(['bispo', 'presbitero'] as const)(

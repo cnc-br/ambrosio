@@ -42,7 +42,6 @@ Comportamento de exclusão definido no schema:
 | `onDelete: Cascade` | `comunidade` (→ `paroquia`), `comunidadeEtapa` (→ `comunidade`, `etapa`), `comunidadePessoa` (→ `comunidade`, `pessoa`), `comunidadeHistorico` (→ `comunidade`) | Excluir `paroquia` remove suas comunidades e, em cascata, vínculos/histórico/etapas |
 | `onDelete: Cascade` | `usuarioParoquia`, `usuarioRegiao` | Excluir `user`/`paroquia`/`regiao` remove os vínculos de escopo |
 | `onDelete: SetNull` | FKs de auditoria (`cadastradoPor`, `atualizadoPor`) | Excluir `user` mantém o registro e zera a autoria |
-| `onDelete: SetNull` | `pessoaVisitante.diocese`, `pessoaVisitante.paroquia` | Excluir diocese/paróquia mantém o visitante sem vínculo |
 | `onDelete: SetNull` | `bispo.pessoa/diocese`, `presbitero.pessoa/paroquia` | Excluir pessoa, diocese ou paróquia mantém o registro de clero sem o vínculo |
 | **Padrão (`Restrict`)** | `estado.pais`, `cidade.estado`, `endereco.cidade`, `diocese.endereco`, `diocese.tipoDiocese`, `paroquia.diocese/endereco/setor`, `localidade.*`, `setor.regiao`, `regiao.macroRegiao`, `pessoa.situacaoReligiosa`, `comunidade.etapaAtual`, `comunidadeEtapa.equipe`, `user.pessoa` | Exclusão do pai é **bloqueada** enquanto houver filhos |
 
@@ -99,10 +98,6 @@ Quando o carisma tem `casalAndaJunto = true`, o casal é tratado como **um únic
 `comunidade.numeroDaComunidade` **deve** ser sequencial dentro da `paroquiaId`; o banco só garante a unicidade da dupla `(numeroDaComunidade, paroquiaId)` — a sequência é regra de aplicação.
 - Regra CO-001 (`BUSINESS_RULES.md`): ao **unir** duas comunidades, a numeração das seguintes é renumerada (3→2, 4→3, …).
 - **Decisão (D-F01)**: a união/renumeração (CO-001) é implementação futura; não há change aberto. O serviço hoje apenas grava o número informado.
-
-### DI-006 — Pessoa visitante vinculada a diocese ou paróquia
-`pessoaVisitante` referencia `dioceseId` **ou** `paroquiaId` (ambos opcionais no schema).
-- **Decisão (D-F02)**: `pessoaVisitante` será substituída por tabelas próprias de `bispo` e `presbitero` (padre), e o vínculo passará a exigir exatamente uma delas. Requer design das tabelas antes da proposta; até lá, o comportamento atual (ambos opcionais) permanece.
 
 ### DI-007 — `quantidadeMembros` é informado manualmente
 `comunidade.quantidadeMembros` vem do payload de criação/edição e **não é derivado** de `comunidadePessoa`. Pode divergir da contagem real de vínculos ativos.

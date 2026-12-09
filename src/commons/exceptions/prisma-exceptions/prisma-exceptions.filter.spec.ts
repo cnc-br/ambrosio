@@ -10,7 +10,7 @@ const criarHost = () => {
     switchToHttp: () => ({
       getResponse: () => ({ status }),
       getRequest: () => ({
-        url: '/pessoa-visitante/1',
+        url: '/bispo/1',
         method: 'GET',
       }),
     }),
@@ -20,29 +20,6 @@ const criarHost = () => {
 };
 
 describe('PrismaExceptionsFilter', () => {
-  it("traduz P2025 de pessoaVisitante para 'Pessoa Visitante'", () => {
-    const filter = new PrismaExceptionsFilter();
-    const { host, status, json } = criarHost();
-    const exception = new Prisma.PrismaClientKnownRequestError(
-      'An operation failed because it depends on one or more records that were required but not found.',
-      {
-        code: 'P2025',
-        clientVersion: '7.10.1',
-        meta: { modelName: 'pessoaVisitante' },
-      },
-    );
-
-    filter.catch(exception, host);
-
-    expect(status).toHaveBeenCalledWith(404);
-    expect(json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        statusCode: 404,
-        message: "O registro de 'Pessoa Visitante' não foi encontrado.",
-      }),
-    );
-  });
-
   it.each([
     ['bispo', 'Bispo'],
     ['presbitero', 'Presbítero'],

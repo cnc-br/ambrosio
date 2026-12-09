@@ -9,7 +9,6 @@ export const MODEL_NAME_MAP: Record<string, string> = {
   pais: 'País',
   paroquia: 'Paroquia',
   pessoa: 'Pessoa',
-  pessoavisitante: 'Pessoa Visitante',
   bispo: 'Bispo',
   presbitero: 'Presbítero',
   situacaoreligiosa: 'Situação Religiosa',
