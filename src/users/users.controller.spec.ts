@@ -7,7 +7,8 @@ import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.j
 import { PessoaService } from 'src/pessoa/pessoa.service.js';
 import { PessoaRepository } from 'src/pessoa/repositories/pessoa.repository.js';
 import { PessoaCasalRepository } from 'src/pessoa/repositories/pessoa-casal.repository.js';
-import { PessoaVisitanteRepository } from 'src/pessoa/repositories/pessoa-visitante.repository.js';
+import { BispoRepository } from 'src/pessoa/repositories/bispo.repository.js';
+import { PresbiteroRepository } from 'src/pessoa/repositories/presbitero.repository.js';
 import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
 import { EscolaridadeService } from 'src/configuracoes/escolaridade/escolaridade.service.js';
 import { SituacaoReligiosaService } from 'src/configuracoes/situacao-religiosa/situacao-religiosa.service.js';
@@ -36,7 +37,8 @@ describe('UsersController', () => {
         PessoaService,
         { provide: PessoaRepository, useValue: {} },
         { provide: PessoaCasalRepository, useValue: {} },
-        { provide: PessoaVisitanteRepository, useValue: {} },
+        { provide: BispoRepository, useValue: {} },
+        { provide: PresbiteroRepository, useValue: {} },
         { provide: ComunidadeService, useValue: {} },
         EscolaridadeService,
         SaoPedroContatoService,

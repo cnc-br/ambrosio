@@ -25,7 +25,8 @@ import { RegiaoService } from 'src/mapa/regiao/regiao.service.js';
 import { MacroRegiaoService } from 'src/mapa/macro-regiao/macro-regiao.service.js';
 import { PaisService } from 'src/configuracoes/pais/pais.service.js';
 import { HttpModule } from '@nestjs/axios';
-import { PessoaVisitanteRepository } from 'src/pessoa/repositories/pessoa-visitante.repository.js';
+import { BispoRepository } from 'src/pessoa/repositories/bispo.repository.js';
+import { PresbiteroRepository } from 'src/pessoa/repositories/presbitero.repository.js';
 
 describe('PessoaController', () => {
   let controller: PessoaController;
@@ -47,7 +48,8 @@ describe('PessoaController', () => {
         CasalService,
         { provide: PessoaRepository, useValue: {} },
         { provide: PessoaCasalRepository, useValue: {} },
-        { provide: PessoaVisitanteRepository, useValue: {} },
+        { provide: BispoRepository, useValue: {} },
+        { provide: PresbiteroRepository, useValue: {} },
         JwtService,
         ComunidadeService,
         ParoquiaService,
