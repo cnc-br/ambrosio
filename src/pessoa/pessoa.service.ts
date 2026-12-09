@@ -2,11 +2,11 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable 
 import { CreatePessoaDto } from './dto/create-pessoa.dto.js';
 import { UpdatePessoaDto } from './dto/update-pessoa.dto.js';
 import { SEXO_ENUM } from 'src/commons/enums/enums.js';
-import { LIMIT_DEFAULT, PAGE_DEFAULT } from 'src/commons/constants/constants.js';
+import { LIMIT_DEFAULT, PAGE_DEFAULT, UNIQUE_CONSTRAINT_FAILED } from 'src/commons/constants/constants.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import { accessibleBy } from '@casl/prisma';
 import { Pessoa, PessoaConjugue, PessoaContato } from 'neocatecumenal';
-import { situacaoReligiosa } from 'src/prisma/generated-client.js';
+import { Prisma, situacaoReligiosa } from 'src/prisma/generated-client.js';
 import { SituacaoReligiosaService } from 'src/configuracoes/situacao-religiosa/situacao-religiosa.service.js';
 import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
@@ -16,15 +16,19 @@ import { serializePessoaResponse } from './pessoa.serializer.js';
 import { isValidCPF } from 'src/commons/utils/is-valid-cpf.js';
 import { PessoaRepository } from './repositories/pessoa.repository.js';
 import { PessoaCasalRepository } from './repositories/pessoa-casal.repository.js';
-import { PessoaVisitanteRepository } from './repositories/pessoa-visitante.repository.js';
-import { serializePessoaVisitanteResponse } from './visitante/pessoa-visitante.serializer.js';
+import { BispoRepository } from './repositories/bispo.repository.js';
+import { PresbiteroRepository } from './repositories/presbitero.repository.js';
+import { serializeBispoResponse } from './bispo/bispo.serializer.js';
+import { serializePresbiteroResponse } from './presbitero/presbitero.serializer.js';
+import { resolverTabelaClero } from './clero/situacao-religiosa-clero.js';
 
 @Injectable()
 export class PessoaService extends BaseService {
   constructor(
     private readonly pessoaRepository: PessoaRepository,
     private readonly pessoaCasalRepository: PessoaCasalRepository,
-    private readonly pessoaVisitanteRepository: PessoaVisitanteRepository,
+    private readonly bispoRepository: BispoRepository,
+    private readonly presbiteroRepository: PresbiteroRepository,
     private situacaoReligiosaService: SituacaoReligiosaService,
     private readonly saoPedroPessoaService: SaoPedroPessoaService,
     private readonly saoPedroContatoService: SaoPedroContatoService,
@@ -89,17 +93,15 @@ export class PessoaService extends BaseService {
   ) {
     const external = await this.obterOuCriarPessoaExterna(createPessoaDto);
 
+    let pessoa: Awaited<ReturnType<PessoaRepository['create']>>;
+
     try {
-      const pessoa = await this.pessoaRepository.create({
+      pessoa = await this.pessoaRepository.create({
         externalId: external.externalId,
         situacaoReligiosaId: situacaoReligiosa.id,
         cadastradoPorId: userId,
         atualizadoPorId: userId,
       });
-      this.logger.log(
-        `Pessoa ${external.nome} UUID: ${external.externalId} criada com ID ${pessoa.id}`,
-      );
-      return serializePessoaResponse(pessoa, external);
     } catch (error) {
       this.logger.error(
         `Falha ao persistir pessoa localmente após criar/obter a pessoa externa ${external.externalId}`,
@@ -107,6 +109,120 @@ export class PessoaService extends BaseService {
       );
       throw error;
     }
+
+    try {
+      await this.projetarClero(
+        pessoa.id,
+        external.nome,
+        situacaoReligiosa,
+        userId,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Falha ao projetar clero para pessoa ${pessoa.id}. Desfazendo cadastro da pessoa.`,
+        error,
+      );
+      await this.removerProjecaoClero(pessoa.id);
+      await this.pessoaRepository.deletePorId(pessoa.id);
+      throw error;
+    }
+
+    this.logger.log(
+      `Pessoa ${external.nome} UUID: ${external.externalId} criada com ID ${pessoa.id}`,
+    );
+    return serializePessoaResponse(pessoa, external);
+  }
+
+  /**
+   * Cria o registro de bispo ou presbítero correspondente à situação religiosa
+   * da pessoa. Os campos eclesiásticos específicos ficam nulos: a localização é
+   * derivada do vínculo da pessoa com a comunidade (bispo) ou preenchida depois
+   * como paróquia de trabalho (presbítero).
+   *
+   * A projeção é idempotente por `pessoaId`: a consulta prévia cobre o caminho
+   * normal e a unique da tabela cobre a corrida, tratada como sucesso.
+   */
+  private async projetarClero(
+    pessoaId: number,
+    nome: string,
+    situacaoReligiosa: situacaoReligiosa,
+    userId: string,
+  ): Promise<void> {
+    const tabela = resolverTabelaClero(situacaoReligiosa.descricao);
+
+    if (tabela == null) {
+      return;
+    }
+
+    if (tabela === 'bispo') {
+      if (await this.bispoRepository.findByPessoaId(pessoaId)) {
+        return;
+      }
+
+      try {
+        await this.bispoRepository.create({
+          nome,
+          pessoaId,
+          cadastradoPorId: userId ?? null,
+          atualizadoPorId: userId ?? null,
+        });
+      } catch (error) {
+        if (!this.isUniquePessoaIdError(error)) {
+          throw error;
+        }
+      }
+
+      return;
+    }
+
+    if (await this.presbiteroRepository.findByPessoaId(pessoaId)) {
+      return;
+    }
+
+    try {
+      await this.presbiteroRepository.create({
+        nome,
+        pessoaId,
+        cadastradoPorId: userId ?? null,
+        atualizadoPorId: userId ?? null,
+      });
+    } catch (error) {
+      if (!this.isUniquePessoaIdError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  /**
+   * Remove uma eventual projeção de clero vinculada à pessoa. Usado nas
+   * compensações para não deixar bispo/presbítero órfão após excluir a pessoa.
+   */
+  private async removerProjecaoClero(pessoaId: number): Promise<void> {
+    await Promise.all([
+      this.bispoRepository.deleteByPessoaId(pessoaId),
+      this.presbiteroRepository.deleteByPessoaId(pessoaId),
+    ]);
+  }
+
+  /**
+   * `P2002` só é ignorado quando a violação é da unique `(pessoaId)`, que
+   * representa a projeção já criada por uma requisição concorrente.
+   */
+  private isUniquePessoaIdError(error: unknown): boolean {
+    if (
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      error.code !== UNIQUE_CONSTRAINT_FAILED
+    ) {
+      return false;
+    }
+
+    const target = error.meta?.target;
+
+    if (Array.isArray(target)) {
+      return target.includes('pessoaId');
+    }
+
+    return typeof target === 'string' && target.includes('pessoaId');
   }
 
   /**
@@ -176,9 +292,10 @@ export class PessoaService extends BaseService {
       );
     } catch (error) {
       this.logger.error(
-        `Falha ao vincular pessoa ${pessoaId} na comunidade ${comunidadeId}. Desfazendo cadastro da pessoa.`,
+        `Falha ao vincular pessoa ${pessoaId} na comunidade ${comunidadeId}. Desfazendo cadastro da pessoa e a projeção de clero.`,
         error,
       );
+      await this.removerProjecaoClero(pessoaId);
       await this.pessoaRepository.deletePorId(pessoaId);
       throw error;
     }
@@ -195,15 +312,16 @@ export class PessoaService extends BaseService {
     const skip = (page - 1) * limit;
     const take = skip + limit;
 
-    const [externalPessoas, pessoas, visitantes] = await Promise.all([
-      this.saoPedroPessoaService.findAllPessoas(),
-      this.pessoaRepository.findManyParaListagem({
-        where,
-        skip: 0,
-        take,
-      }),
-      this.pessoaVisitanteRepository.findManyAtivos({ take }),
-    ]);
+    const [externalPessoas, pessoas, bispos, presbiteros] = await Promise.all([
+        this.saoPedroPessoaService.findAllPessoas(),
+        this.pessoaRepository.findManyParaListagem({
+          where,
+          skip: 0,
+          take,
+        }),
+        this.bispoRepository.findManySemPessoa({ take }),
+        this.presbiteroRepository.findManySemPessoa({ take }),
+      ]);
 
     this.logger.log(
       `Total de pessoas externas encontradas: ${externalPessoas.length}`,
@@ -232,15 +350,28 @@ export class PessoaService extends BaseService {
           return serializePessoaResponse(pessoa, externalPessoa, undefined);
         },
       })),
-      ...visitantes.map((visitante) => ({
-        origem: 'PESSOA_VISITANTE' as const,
-        id: visitante.id,
-        createdAt: visitante.createdAt,
-        serializar: () => ({
-          ...serializePessoaVisitanteResponse(visitante),
-          origem: 'PESSOA_VISITANTE' as const,
-        }),
-      })),
+      ...bispos
+        .filter((bispo) => bispo.pessoaId == null)
+        .map((bispo) => ({
+          origem: 'BISPO' as const,
+          id: bispo.id,
+          createdAt: bispo.createdAt,
+          serializar: () => ({
+            ...serializeBispoResponse(bispo),
+            origem: 'BISPO' as const,
+          }),
+        })),
+      ...presbiteros
+        .filter((presbitero) => presbitero.pessoaId == null)
+        .map((presbitero) => ({
+          origem: 'PRESBITERO' as const,
+          id: presbitero.id,
+          createdAt: presbitero.createdAt,
+          serializar: () => ({
+            ...serializePresbiteroResponse(presbitero),
+            origem: 'PRESBITERO' as const,
+          }),
+        })),
     ];
 
     return itens

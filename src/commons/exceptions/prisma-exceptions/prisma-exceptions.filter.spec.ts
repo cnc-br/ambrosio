@@ -10,7 +10,7 @@ const criarHost = () => {
     switchToHttp: () => ({
       getResponse: () => ({ status }),
       getRequest: () => ({
-        url: '/pessoa-visitante/1',
+        url: '/bispo/1',
         method: 'GET',
       }),
     }),
@@ -20,7 +20,10 @@ const criarHost = () => {
 };
 
 describe('PrismaExceptionsFilter', () => {
-  it("traduz P2025 de pessoaVisitante para 'Pessoa Visitante'", () => {
+  it.each([
+    ['bispo', 'Bispo'],
+    ['presbitero', 'Presbítero'],
+  ])('traduz P2025 de %s para %s', (modelName, nome) => {
     const filter = new PrismaExceptionsFilter();
     const { host, status, json } = criarHost();
     const exception = new Prisma.PrismaClientKnownRequestError(
@@ -28,7 +31,7 @@ describe('PrismaExceptionsFilter', () => {
       {
         code: 'P2025',
         clientVersion: '7.10.1',
-        meta: { modelName: 'pessoaVisitante' },
+        meta: { modelName },
       },
     );
 
@@ -38,7 +41,7 @@ describe('PrismaExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: 404,
-        message: "O registro de 'Pessoa Visitante' não foi encontrado.",
+        message: `O registro de '${nome}' não foi encontrado.`,
       }),
     );
   });
