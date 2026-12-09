@@ -16,20 +16,17 @@ describe('PessoaListagem (e2e)', () => {
 
   let token = '';
   let pessoaId = 0;
-  let visitanteAtivoId = 0;
   let bispoId = 0;
   let presbiteroId = 0;
   let externalId = '';
   let cpf = '';
   let nomePessoa = '';
-  let nomeVisitanteAtivo = '';
-  let nomeVisitanteInativo = '';
   let nomeBispo = '';
   let nomePresbitero = '';
   let nomeBispoVinculado = '';
   let nomePresbiteroVinculado = '';
-  let paroquiaVisitanteId = 0;
-  let dioceseVisitanteId = 0;
+  let paroquiaId = 0;
+  let dioceseId = 0;
 
   const externalPessoaMock = (
     externalIdMock: string,
@@ -74,8 +71,6 @@ describe('PessoaListagem (e2e)', () => {
     externalId = `e2e-listagem-${sufixo}`;
     cpf = '52998224725';
     nomePessoa = `Pessoa Listagem ${sufixo}`;
-    nomeVisitanteAtivo = `Padre Listagem ${sufixo}`;
-    nomeVisitanteInativo = `Bispo Inativo ${sufixo}`;
     nomeBispo = `Dom Bispo ${sufixo}`;
     nomePresbitero = `Padre Presbitero ${sufixo}`;
     nomeBispoVinculado = `Dom Vinculado ${sufixo}`;
@@ -102,41 +97,19 @@ describe('PessoaListagem (e2e)', () => {
     const paroquia = await prisma.paroquia.findFirstOrThrow({
       orderBy: { id: 'asc' },
     });
-    paroquiaVisitanteId = paroquia.id;
+    paroquiaId = paroquia.id;
 
     const diocese = await prisma.diocese.findFirstOrThrow({
       orderBy: { id: 'asc' },
     });
-    dioceseVisitanteId = diocese.id;
-
-    const visitanteAtivo = await prisma.pessoaVisitante.create({
-      data: {
-        nome: nomeVisitanteAtivo,
-        descricao: 'Diocese de São Paulo',
-        tipo: 'PADRE',
-        paroquiaId: paroquiaVisitanteId,
-        createdAt: new Date('2099-01-02T00:00:00.000Z'),
-      },
-    });
-    visitanteAtivoId = visitanteAtivo.id;
-
-    await prisma.pessoaVisitante.create({
-      data: {
-        nome: nomeVisitanteInativo,
-        descricao: 'Diocese de Campinas',
-        tipo: 'BISPO',
-        dioceseId: dioceseVisitanteId,
-        ativo: false,
-        createdAt: new Date('2099-01-07T00:00:00.000Z'),
-      },
-    });
+    dioceseId = diocese.id;
 
     const bispo = await prisma.bispo.create({
       data: {
         nome: nomeBispo,
         tituloEclesial: 'BISPO',
         funcaoNaDiocese: 'Bispo auxiliar',
-        dioceseId: dioceseVisitanteId,
+        dioceseId,
         createdAt: new Date('2099-01-03T00:00:00.000Z'),
       },
     });
@@ -147,7 +120,7 @@ describe('PessoaListagem (e2e)', () => {
         nome: nomePresbitero,
         nomeConhecido: 'Padre Presbitero',
         funcaoParoquial: 'PAROCO',
-        paroquiaId: paroquiaVisitanteId,
+        paroquiaId,
         createdAt: new Date('2099-01-04T00:00:00.000Z'),
       },
     });
@@ -157,7 +130,7 @@ describe('PessoaListagem (e2e)', () => {
       data: {
         nome: nomeBispoVinculado,
         pessoaId,
-        dioceseId: dioceseVisitanteId,
+        dioceseId,
         createdAt: new Date('2099-01-05T00:00:00.000Z'),
       },
     });
@@ -166,7 +139,7 @@ describe('PessoaListagem (e2e)', () => {
       data: {
         nome: nomePresbiteroVinculado,
         pessoaId,
-        paroquiaId: paroquiaVisitanteId,
+        paroquiaId,
         createdAt: new Date('2099-01-06T00:00:00.000Z'),
       },
     });
@@ -175,12 +148,11 @@ describe('PessoaListagem (e2e)', () => {
   afterAll(async () => {
     await prisma.bispo.deleteMany();
     await prisma.presbitero.deleteMany();
-    await prisma.pessoaVisitante.deleteMany();
     await prisma.pessoa.deleteMany({ where: { id: pessoaId } });
     await app.close();
   });
 
-  it(`/${principal} (GET) - 200 | lista pessoas, visitantes, bispos e presbiteros com origem`, async () => {
+  it(`/${principal} (GET) - 200 | lista pessoas, bispos e presbiteros com origem`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?page=1&limit=10`)
       .set('Authorization', `Bearer ${token}`);
@@ -188,11 +160,6 @@ describe('PessoaListagem (e2e)', () => {
     expect(response.status).toBe(200);
     expect(Array.isArray(response.body.data)).toBe(true);
 
-    const itemVisitante = response.body.data.find(
-      (item: { origem: string; nome?: string }) =>
-        item.origem === 'PESSOA_VISITANTE' &&
-        item.nome === nomeVisitanteAtivo,
-    );
     const itemBispo = response.body.data.find(
       (item: { origem: string; nome?: string }) =>
         item.origem === 'BISPO' && item.nome === nomeBispo,
@@ -206,29 +173,18 @@ describe('PessoaListagem (e2e)', () => {
         item.origem === 'PESSOA' && item.id === pessoaId,
     );
 
-    expect(itemVisitante).toEqual(
-      expect.objectContaining({
-        id: visitanteAtivoId,
-        nome: nomeVisitanteAtivo,
-        descricao: 'Diocese de São Paulo',
-        tipo: 'PADRE',
-        ativo: true,
-        paroquia: expect.objectContaining({
-          id: paroquiaVisitanteId,
-          endereco: expect.objectContaining({ id: expect.any(Number) }),
-        }),
-        origem: 'PESSOA_VISITANTE',
-      }),
-    );
-    expect(itemVisitante).not.toHaveProperty('paroquiaId');
-    expect(itemVisitante).not.toHaveProperty('dioceseId');
+    expect(
+      response.body.data.some(
+        (item: { origem: string }) => item.origem === 'PESSOA_VISITANTE',
+      ),
+    ).toBe(false);
     expect(itemBispo).toEqual(
       expect.objectContaining({
         id: bispoId,
         nome: nomeBispo,
         tituloEclesial: 'BISPO',
         funcaoNaDiocese: 'Bispo auxiliar',
-        diocese: expect.objectContaining({ id: dioceseVisitanteId }),
+        diocese: expect.objectContaining({ id: dioceseId }),
         origem: 'BISPO',
       }),
     );
@@ -240,7 +196,7 @@ describe('PessoaListagem (e2e)', () => {
         nome: nomePresbitero,
         nomeConhecido: 'Padre Presbitero',
         funcaoParoquial: 'PAROCO',
-        paroquia: expect.objectContaining({ id: paroquiaVisitanteId }),
+        paroquia: expect.objectContaining({ id: paroquiaId }),
         origem: 'PRESBITERO',
       }),
     );
@@ -255,14 +211,13 @@ describe('PessoaListagem (e2e)', () => {
     );
   });
 
-  it(`/${principal} (GET) - 200 | visitante inativo e clero vinculado nao aparecem`, async () => {
+  it(`/${principal} (GET) - 200 | clero vinculado nao aparece`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?page=1&limit=50`)
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
     const nomes = response.body.data.map((item: { nome?: string }) => item.nome);
-    expect(nomes).not.toContain(nomeVisitanteInativo);
     expect(nomes).not.toContain(nomeBispoVinculado);
     expect(nomes).not.toContain(nomePresbiteroVinculado);
   });
@@ -290,7 +245,7 @@ describe('PessoaListagem (e2e)', () => {
     );
   });
 
-  it(`/${principal} (GET) - 200 | filtro por cpf nao retorna clero nem visitantes`, async () => {
+  it(`/${principal} (GET) - 200 | filtro por cpf nao retorna clero`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?cpf=${cpf}`)
       .set('Authorization', `Bearer ${token}`);
@@ -299,10 +254,9 @@ describe('PessoaListagem (e2e)', () => {
     expect(response.body.data).toEqual(
       expect.objectContaining({ id: pessoaId, origem: 'PESSOA' }),
     );
-    expect(response.body.data.origem).not.toBe('PESSOA_VISITANTE');
   });
 
-  it(`/${principal} (GET) - 200 | filtro por externalId nao retorna clero nem visitantes`, async () => {
+  it(`/${principal} (GET) - 200 | filtro por externalId nao retorna clero`, async () => {
     const response = await request(app.getHttpServer())
       .get(`/${principal}?externalId=${externalId}`)
       .set('Authorization', `Bearer ${token}`);
@@ -311,6 +265,13 @@ describe('PessoaListagem (e2e)', () => {
     expect(response.body.data).toEqual(
       expect.objectContaining({ id: pessoaId, origem: 'PESSOA' }),
     );
-    expect(response.body.data.origem).not.toBe('PESSOA_VISITANTE');
+  });
+
+  it('/pessoa-visitante (GET) - 404 | rota removida', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/pessoa-visitante/1')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
   });
 });

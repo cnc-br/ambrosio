@@ -14,7 +14,6 @@ import { SituacaoReligiosaService } from 'src/configuracoes/situacao-religiosa/s
 import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
 import { SaoPedroContatoService } from 'src/external/sao-pedro/sao-pedro-contato.service.js';
-import { PessoaVisitanteRepository } from 'src/pessoa/repositories/pessoa-visitante.repository.js';
 import { BispoRepository } from 'src/pessoa/repositories/bispo.repository.js';
 import { PresbiteroRepository } from 'src/pessoa/repositories/presbitero.repository.js';
 
@@ -57,9 +56,6 @@ describe('PessoaService', () => {
   const pessoaCasalRepositoryMock = {
     create: vi.fn(),
     findFirst: vi.fn(),
-  };
-  const pessoaVisitanteRepositoryMock = {
-    findManyAtivos: vi.fn().mockResolvedValue([]),
   };
   const bispoRepositoryMock = {
     findManySemPessoa: vi.fn().mockResolvedValue([]),
@@ -192,7 +188,6 @@ describe('PessoaService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([]);
     bispoRepositoryMock.findManySemPessoa.mockResolvedValue([]);
     presbiteroRepositoryMock.findManySemPessoa.mockResolvedValue([]);
     bispoRepositoryMock.findByPessoaId.mockResolvedValue(null);
@@ -210,10 +205,6 @@ describe('PessoaService', () => {
         {
           provide: PessoaCasalRepository,
           useValue: pessoaCasalRepositoryMock,
-        },
-        {
-          provide: PessoaVisitanteRepository,
-          useValue: pessoaVisitanteRepositoryMock,
         },
         {
           provide: BispoRepository,
@@ -673,67 +664,6 @@ describe('PessoaService', () => {
     expect(result[0].contatos).toBeUndefined();
   });
 
-  it('findAll mescla pessoas e visitantes com o discriminador de origem', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (service as any).abilityService.createForUser({
-      id: 1,
-      role: UserRoleEnum.ADMIN,
-    } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
-
-    saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([externalPessoa]);
-    pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([pessoaLocal]);
-    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([
-      {
-        id: 10,
-        nome: 'Padre João',
-        descricao: 'Diocese de São Paulo',
-        tipo: 'PADRE',
-        ativo: true,
-        dioceseId: null,
-        paroquiaId: 3,
-        diocese: null,
-        paroquia: paroquiaVisitante,
-        cadastradoPorId: 'usuario-autor',
-        atualizadoPorId: 'usuario-autor',
-        createdAt: new Date('2026-02-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-02-01T00:00:00.000Z'),
-      },
-    ]);
-
-    const result = await service.findAll(1, 10);
-
-    expect(pessoaRepositoryMock.findManyParaListagem).toHaveBeenCalledWith({
-      where: {},
-      skip: 0,
-      take: 10,
-    });
-    expect(pessoaVisitanteRepositoryMock.findManyAtivos).toHaveBeenCalledWith({
-      take: 10,
-    });
-    expect(result.map((item) => item?.origem)).toEqual([
-      'PESSOA_VISITANTE',
-      'PESSOA',
-    ]);
-    expect(result[0]).toEqual({
-      id: 10,
-      nome: 'Padre João',
-      descricao: 'Diocese de São Paulo',
-      tipo: 'PADRE',
-      ativo: true,
-      paroquia: expect.objectContaining({
-        id: 3,
-        descricao: 'Paróquia São José',
-        diocese: expect.objectContaining({
-          descricao: 'Arquidiocese de São Paulo',
-        }),
-      }),
-      origem: 'PESSOA_VISITANTE',
-    });
-    expect(result[0]).not.toHaveProperty('diocese');
-    expect(result[0]).not.toHaveProperty('dioceseId');
-    expect(result[0]).not.toHaveProperty('paroquiaId');
-  });
-
   it('findAll aplica page e limit sobre o conjunto unificado', async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (service as any).abilityService.createForUser({
@@ -752,37 +682,6 @@ describe('PessoaService', () => {
       id: 1,
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
     };
-    const visitanteMaisNovo = {
-      id: 11,
-      nome: 'Dom Pedro',
-      descricao: 'Diocese de Campinas',
-      tipo: 'BISPO',
-      ativo: true,
-      dioceseId: 2,
-      paroquiaId: null,
-      diocese: {
-        ...dioceseVisitante,
-        id: 2,
-        descricao: 'Diocese de Campinas',
-      },
-      paroquia: null,
-      cadastradoPorId: 'usuario-autor',
-      atualizadoPorId: 'usuario-autor',
-      createdAt: new Date('2026-01-04T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-04T00:00:00.000Z'),
-    };
-    const visitanteMaisAntigo = {
-      ...visitanteMaisNovo,
-      id: 10,
-      nome: 'Padre João',
-      tipo: 'PADRE',
-      dioceseId: null,
-      paroquiaId: 3,
-      diocese: null,
-      paroquia: paroquiaVisitante,
-      createdAt: new Date('2026-01-03T00:00:00.000Z'),
-      updatedAt: new Date('2026-01-03T00:00:00.000Z'),
-    };
 
     saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([
       { ...externalPessoa, externalId: 'uuid-externo' },
@@ -792,9 +691,9 @@ describe('PessoaService', () => {
       pessoaMaisNova,
       pessoaMaisAntiga,
     ]);
-    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([
-      visitanteMaisNovo,
-      visitanteMaisAntigo,
+    bispoRepositoryMock.findManySemPessoa.mockResolvedValue([bispoSemPessoa]);
+    presbiteroRepositoryMock.findManySemPessoa.mockResolvedValue([
+      presbiteroSemPessoa,
     ]);
 
     const result = await service.findAll(2, 1);
@@ -804,12 +703,15 @@ describe('PessoaService', () => {
       skip: 0,
       take: 2,
     });
-    expect(pessoaVisitanteRepositoryMock.findManyAtivos).toHaveBeenCalledWith({
+    expect(bispoRepositoryMock.findManySemPessoa).toHaveBeenCalledWith({
+      take: 2,
+    });
+    expect(presbiteroRepositoryMock.findManySemPessoa).toHaveBeenCalledWith({
       take: 2,
     });
     expect(result).toHaveLength(1);
     expect(result[0]).toEqual(
-      expect.objectContaining({ id: 10, origem: 'PESSOA_VISITANTE' }),
+      expect.objectContaining({ id: bispoSemPessoa.id, origem: 'BISPO' }),
     );
   });
 
@@ -893,7 +795,7 @@ describe('PessoaService', () => {
     );
   });
 
-  it('findAll omite pessoa sem dados externos mas mantém os visitantes', async () => {
+  it('findAll omite pessoa sem dados externos mas mantém o clero', async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (service as any).abilityService.createForUser({
       id: 1,
@@ -902,28 +804,12 @@ describe('PessoaService', () => {
 
     saoPedroPessoaServiceMock.findAllPessoas.mockResolvedValue([]);
     pessoaRepositoryMock.findManyParaListagem.mockResolvedValue([pessoaLocal]);
-    pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([
-      {
-        id: 10,
-        nome: 'Padre João',
-        descricao: 'Diocese de São Paulo',
-        tipo: 'PADRE',
-        ativo: true,
-        dioceseId: null,
-        paroquiaId: 3,
-        diocese: null,
-        paroquia: paroquiaVisitante,
-        cadastradoPorId: 'usuario-autor',
-        atualizadoPorId: 'usuario-autor',
-        createdAt: new Date('2026-02-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-02-01T00:00:00.000Z'),
-      },
-    ]);
+    bispoRepositoryMock.findManySemPessoa.mockResolvedValue([bispoSemPessoa]);
 
     const result = await service.findAll(1, 10);
 
     expect(result).toHaveLength(1);
-    expect(result[0]?.origem).toBe('PESSOA_VISITANTE');
+    expect(result[0]?.origem).toBe('BISPO');
   });
 
   const createPessoaDto = {

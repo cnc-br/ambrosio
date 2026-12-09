@@ -49,10 +49,9 @@ códigos externos `D` e `N` da API sao-pedro serializam como `undefined`.
 **Decisão:** manter `bispo` e `presbitero` em tabelas próprias e criar automaticamente o registro correspondente no `POST /pessoa` quando a situação religiosa for `Bispo`/`Papa`/`Cardeal` (→ `bispo`) ou `Presbítero`/`Diácono` (→ `presbitero`). `Arcebispo` e demais situações não geram projeção.
 **Motivo:** os dados eclesiásticos específicos não pertencem ao cadastro de pessoa, e a projeção evita que o operador tenha de criar o registro manualmente em dois lugares.
 **Escopo:** a projeção ocorre apenas no `POST /pessoa`; copia `nome` e `pessoaId`, grava a autoria e deixa `dioceseId`/`paroquiaId` nulos. `PATCH /pessoa` não sincroniza. Falhas compensam pessoa e projeção conforme DI-012.
-**Status:** implementada. `D-F02` continua registrada como futura até o change `remover-pessoa-visitante`.
+**Status:** implementada; conclui a decisão futura D-F02 (pessoas visitantes substituídas pelas tabelas de bispo/presbítero).
 
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.
-- **D-F02 — Pessoas visitantes em tabelas próprias.** `pessoaVisitante` será substituída por tabelas `bispo` e `presbitero` (padre), com dados específicos de cada uma; `dioceseId`/`paroquiaId` saem e o vínculo passa a ser com uma das novas tabelas, exigindo exatamente uma. Requer design das tabelas antes da proposta.
 - **D-F03 — CPF já existente no São Pedro.** Ao informar um CPF que só existe no São Pedro, os dados devem ser retornados preenchidos (sincronização). Melhoria futura; criar change quando priorizado.

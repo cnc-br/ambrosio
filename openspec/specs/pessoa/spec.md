@@ -302,38 +302,14 @@ O sistema SHALL incluir bispos e presbíteros na resposta de `GET /pessoa`, junt
 - **WHEN** existe um bispo ou presbítero com `pessoaId` preenchido
 - **THEN** `GET /pessoa` retorna apenas o item da pessoa, com `origem` `PESSOA`, e não repete o mesmo indivíduo como `BISPO` ou `PRESBITERO`
 
-### Requirement: Pessoas visitantes na listagem de pessoas
-
-O sistema SHALL incluir as pessoas visitantes ativas na resposta de `GET /pessoa`, junto das pessoas locais. Cada item da listagem SHALL conter `origem` com valor `PESSOA`, `BISPO`, `PRESBITERO` ou `PESSOA_VISITANTE`.
-
-#### Scenario: Lista contém pessoas e visitantes
-
-- **WHEN** um usuário com permissão de leitura chama `GET /pessoa` e existem pessoas locais e pessoas visitantes ativas
-- **THEN** a resposta contém itens com `origem` `PESSOA` e itens com `origem` `PESSOA_VISITANTE`
-
-#### Scenario: Item de pessoa preserva o formato atual
-
-- **WHEN** `GET /pessoa` retorna uma pessoa local
-- **THEN** o item mantém os campos atuais da pessoa e inclui `origem` igual a `PESSOA`
-
-#### Scenario: Item de visitante tem os campos da pessoa de fora
-
-- **WHEN** `GET /pessoa` retorna uma pessoa visitante
-- **THEN** o item contém `id`, `nome`, `descricao`, `tipo`, o objeto completo `diocese` ou `paroquia` e `origem` igual a `PESSOA_VISITANTE`
-
-#### Scenario: Visitante inativo não aparece
-
-- **WHEN** uma pessoa visitante possui `ativo` igual a `false`
-- **THEN** ela não é retornada por `GET /pessoa`
-
 ### Requirement: Paginação e filtros da listagem unificada
 
-O sistema SHALL aplicar `page` e `limit` sobre o conjunto unificado de pessoas, bispos, presbíteros e pessoas visitantes, ordenado por `createdAt` decrescente. Os filtros `cpf` e `externalId` SHALL continuar restritos a `pessoa` e SHALL NOT retornar bispos, presbíteros nem pessoas visitantes.
+O sistema SHALL aplicar `page` e `limit` sobre o conjunto unificado de pessoas, bispos e presbíteros, ordenado por `createdAt` decrescente. Os filtros `cpf` e `externalId` SHALL continuar restritos a `pessoa` e SHALL NOT retornar bispos nem presbíteros.
 
 #### Scenario: Paginação considera as duas origens
 
 - **WHEN** um usuário chama `GET /pessoa?page=1&limit=1` e depois `GET /pessoa?page=2&limit=1`
-- **THEN** cada resposta contém no máximo um item e os itens das duas páginas são distintos, considerando pessoas, bispos, presbíteros e pessoas visitantes
+- **THEN** cada resposta contém no máximo um item e os itens das duas páginas são distintos, considerando pessoas, bispos e presbíteros
 
 #### Scenario: Ordem por cadastro mais recente
 
@@ -343,12 +319,12 @@ O sistema SHALL aplicar `page` e `limit` sobre o conjunto unificado de pessoas, 
 #### Scenario: Filtro por CPF não retorna visitantes
 
 - **WHEN** um usuário chama `GET /pessoa?cpf=<cpf>`
-- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `BISPO`, `PRESBITERO` ou `PESSOA_VISITANTE`
+- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `BISPO` ou `PRESBITERO`
 
 #### Scenario: Filtro por externalId não retorna visitantes
 
 - **WHEN** um usuário chama `GET /pessoa?externalId=<externalId>`
-- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `BISPO`, `PRESBITERO` ou `PESSOA_VISITANTE`
+- **THEN** a resposta considera apenas registros de `pessoa` e não inclui itens com `origem` `BISPO` ou `PRESBITERO`
 
 ### Requirement: Cadastro automático de bispo ou presbítero a partir de pessoa
 
