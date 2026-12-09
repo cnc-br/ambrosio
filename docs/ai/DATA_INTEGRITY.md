@@ -43,6 +43,7 @@ Comportamento de exclusão definido no schema:
 | `onDelete: Cascade` | `usuarioParoquia`, `usuarioRegiao` | Excluir `user`/`paroquia`/`regiao` remove os vínculos de escopo |
 | `onDelete: SetNull` | FKs de auditoria (`cadastradoPor`, `atualizadoPor`) | Excluir `user` mantém o registro e zera a autoria |
 | `onDelete: SetNull` | `pessoaVisitante.diocese`, `pessoaVisitante.paroquia` | Excluir diocese/paróquia mantém o visitante sem vínculo |
+| `onDelete: SetNull` | `bispo.pessoa/diocese`, `presbitero.pessoa/paroquia` | Excluir pessoa, diocese ou paróquia mantém o registro de clero sem o vínculo |
 | **Padrão (`Restrict`)** | `estado.pais`, `cidade.estado`, `endereco.cidade`, `diocese.endereco`, `diocese.tipoDiocese`, `paroquia.diocese/endereco/setor`, `localidade.*`, `setor.regiao`, `regiao.macroRegiao`, `pessoa.situacaoReligiosa`, `comunidade.etapaAtual`, `comunidadeEtapa.equipe`, `user.pessoa` | Exclusão do pai é **bloqueada** enquanto houver filhos |
 
 > **Regra de exclusão de paróquia (DI-011)**: excluir uma `paroquia` que ainda possui comunidades **é bloqueado**, sem cascatear. Implementado com `onDelete: Restrict` em `comunidade.paroquia` e `DELETE /paroquia/:id` respondendo `409 Conflict` (migration `20261207001314_restringir_exclusao_paroquia_com_comunidade`). Ver §5, DI-011.
@@ -59,6 +60,8 @@ Comportamento de exclusão definido no schema:
 | `escolaridade` | `descricao` |
 | `situacaoReligiosa` | `descricao` |
 | `pessoa` | `externalId` |
+| `bispo` | `pessoaId` |
+| `presbitero` | `pessoaId` |
 | `user` | `email` |
 | `carisma` | `(descricao, tipo)` |
 | `setor` | `descricao`, `(descricao, regiaoId)` |
@@ -122,6 +125,15 @@ Excluir uma `paroquia` que ainda possui `comunidade` **deve falhar**, preservand
 - **Implementado**: `comunidade.paroquia` com `onDelete: Restrict` e a API respondendo `409 Conflict` (`Não é possível excluir a paróquia: existem comunidades vinculadas.`), sem exclusão parcial. A violação de FK (`P2003`) em corrida também é convertida em 409.
 - Excluir paróquia **sem** comunidades continua permitido (remove a paróquia e o endereço).
 
+### DI-012 — Bispo e presbítero com projeção automática a partir de pessoa
+`bispo` e `presbitero` possuem `pessoaId` **opcional** e unique por tabela. Um registro de clero pode existir sem pessoa (cadastro direto em `/bispo`/`/presbitero`) ou vinculado a uma pessoa (projeção automática do `POST /pessoa`).
+- `POST /pessoa` projeta conforme a situação religiosa efetiva: `Bispo`, `Papa` ou `Cardeal` → `bispo`; `Presbítero` ou `Diácono` → `presbitero`; `Arcebispo` e demais → nenhum registro.
+- A projeção copia `nome` e `pessoaId`, grava a autoria do usuário autenticado e deixa `dioceseId`/`paroquiaId` nulos.
+- **Idempotência**: consulta prévia por `pessoaId` e `P2002` da unique `(pessoaId)` tratado como projeção já existente. As demais violações de unique continuam propagadas.
+- **Compensação**: se a projeção falhar, a pessoa local é removida; se o vínculo com a comunidade falhar depois da projeção, a projeção é removida antes da pessoa.
+- **Localização**: o bispo pertence a uma diocese e não tem paróquia própria; a paróquia exibida é derivada do vínculo da pessoa com a comunidade. O presbítero pode ter uma paróquia de trabalho (`paroquiaId`) que pode diferir da paróquia da comunidade onde caminha.
+- `PATCH /pessoa` **não** cria, altera nem remove registros de clero.
+
 ---
 
 ## 6. Operações compostas (atomicidade)
@@ -129,6 +141,7 @@ Excluir uma `paroquia` que ainda possui `comunidade` **deve falhar**, preservand
 Regras já especificadas:
 
 - **`POST /pessoa?comunidadeId=N`**: valida comunidade e escopo **antes** de criar a pessoa. Se o vínculo `comunidadePessoa` falhar depois, o cadastro local da pessoa é **desfeito** e o erro propagado (`openspec/specs/pessoa/spec.md`).
+- **`POST /pessoa` com situação de clero**: cria a pessoa e projeta o registro em `bispo`/`presbitero`. Se a projeção falhar, a pessoa é removida; se o vínculo com a comunidade falhar, a projeção e a pessoa são removidas, nessa ordem (DI-012).
 - **`POST /comunidade`**: cria a comunidade e o registro em `comunidadeHistorico`; se o histórico falhar, a comunidade é removida (compensação em `comunidade.service.ts`).
 - **Criação de usuário / paróquia / diocese**: há fluxos que usam `$transaction` (`users.service.ts`, `paroquia.service.ts`, `diocese.service.ts`).
 

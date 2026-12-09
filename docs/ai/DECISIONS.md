@@ -44,6 +44,13 @@ códigos externos `D` e `N` da API sao-pedro serializam como `undefined`.
 **Decisão:** trabalho em branch a partir de `main`, PR obrigatório com CI verde e merge na `main`; o merge dispara release minor + deploy.
 **Status:** vigente (ver `docs/ai/WORKFLOW.md`).
 
+## D-007 — Bispos e presbíteros em tabelas próprias, projetados a partir de pessoa
+
+**Decisão:** manter `bispo` e `presbitero` em tabelas próprias e criar automaticamente o registro correspondente no `POST /pessoa` quando a situação religiosa for `Bispo`/`Papa`/`Cardeal` (→ `bispo`) ou `Presbítero`/`Diácono` (→ `presbitero`). `Arcebispo` e demais situações não geram projeção.
+**Motivo:** os dados eclesiásticos específicos não pertencem ao cadastro de pessoa, e a projeção evita que o operador tenha de criar o registro manualmente em dois lugares.
+**Escopo:** a projeção ocorre apenas no `POST /pessoa`; copia `nome` e `pessoaId`, grava a autoria e deixa `dioceseId`/`paroquiaId` nulos. `PATCH /pessoa` não sincroniza. Falhas compensam pessoa e projeção conforme DI-012.
+**Status:** implementada. `D-F02` continua registrada como futura até o change `remover-pessoa-visitante`.
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.

@@ -542,4 +542,86 @@ describe('PessoaCreateController (e2e)', () => {
     });
     expect(vinculos).toHaveLength(0);
   });
+
+  const situacaoReligiosaPorDescricao = (descricao: string) =>
+    prisma.situacaoReligiosa.findFirstOrThrow({ where: { descricao } });
+
+  const criarPessoaComSituacao = async (descricao: string) => {
+    const situacao = await situacaoReligiosaPorDescricao(descricao);
+    const sufixo = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const externalId = `e2e-clero-${sufixo}`;
+    const nome = `Pessoa ${descricao} ${sufixo}`;
+
+    vi.spyOn(
+      mockSaoPedroPessoaService,
+      'getExternalPessoaByCpf',
+    ).mockResolvedValueOnce(null);
+    vi.spyOn(
+      mockSaoPedroPessoaService,
+      'createExternalPessoa',
+    ).mockResolvedValueOnce(externalPessoaMock(externalId, nome, '52998224725'));
+
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...pessoaMock,
+        situacaoReligiosa: { id: situacao.id, descricao: situacao.descricao },
+      });
+
+    return { response, nome };
+  };
+
+  it(`/${principal} (POST) - 201 | situação Bispo projeta bispo com pessoaId`, async () => {
+    const { response, nome } = await criarPessoaComSituacao('Bispo');
+
+    expect(response.status).toBe(201);
+
+    const bispo = await prisma.bispo.findFirst({
+      where: { pessoaId: response.body.data.id },
+    });
+    expect(bispo).not.toBeNull();
+    expect(bispo?.nome).toBe(nome);
+    expect(bispo?.dioceseId).toBeNull();
+    expect(bispo?.cadastradoPorId).toBe(adminUserId);
+
+    const presbitero = await prisma.presbitero.findFirst({
+      where: { pessoaId: response.body.data.id },
+    });
+    expect(presbitero).toBeNull();
+  });
+
+  it(`/${principal} (POST) - 201 | situação Presbítero projeta presbítero com pessoaId`, async () => {
+    const { response, nome } = await criarPessoaComSituacao('Presbítero');
+
+    expect(response.status).toBe(201);
+
+    const presbitero = await prisma.presbitero.findFirst({
+      where: { pessoaId: response.body.data.id },
+    });
+    expect(presbitero).not.toBeNull();
+    expect(presbitero?.nome).toBe(nome);
+    expect(presbitero?.paroquiaId).toBeNull();
+    expect(presbitero?.cadastradoPorId).toBe(adminUserId);
+
+    const bispo = await prisma.bispo.findFirst({
+      where: { pessoaId: response.body.data.id },
+    });
+    expect(bispo).toBeNull();
+  });
+
+  it(`/${principal} (POST) - 201 | situação Arcebispo não projeta clero`, async () => {
+    const { response } = await criarPessoaComSituacao('Arcebispo');
+
+    expect(response.status).toBe(201);
+
+    const bispo = await prisma.bispo.findFirst({
+      where: { pessoaId: response.body.data.id },
+    });
+    const presbitero = await prisma.presbitero.findFirst({
+      where: { pessoaId: response.body.data.id },
+    });
+    expect(bispo).toBeNull();
+    expect(presbitero).toBeNull();
+  });
 });

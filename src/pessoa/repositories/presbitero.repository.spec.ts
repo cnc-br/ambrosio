@@ -103,4 +103,15 @@ describe('PresbiteroRepository', () => {
       select: PAROQUIA_SELECT,
     });
   });
+
+  it('remove a projeção de presbítero pelo pessoaId', async () => {
+    const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
+    const repository = new PresbiteroRepository({
+      presbitero: { deleteMany },
+    } as never);
+
+    await repository.deleteByPessoaId(10);
+
+    expect(deleteMany).toHaveBeenCalledWith({ where: { pessoaId: 10 } });
+  });
 });

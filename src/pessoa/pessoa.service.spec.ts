@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserRoleEnum } from 'neocatecumenal';
+import { Prisma } from 'src/prisma/generated-client.js';
 import { PessoaService } from './pessoa.service.js';
 import { PessoaRepository } from './repositories/pessoa.repository.js';
 import { PessoaCasalRepository } from './repositories/pessoa-casal.repository.js';
@@ -62,9 +63,15 @@ describe('PessoaService', () => {
   };
   const bispoRepositoryMock = {
     findManySemPessoa: vi.fn().mockResolvedValue([]),
+    findByPessoaId: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: 1 }),
+    deleteByPessoaId: vi.fn().mockResolvedValue({ count: 0 }),
   };
   const presbiteroRepositoryMock = {
     findManySemPessoa: vi.fn().mockResolvedValue([]),
+    findByPessoaId: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: 1 }),
+    deleteByPessoaId: vi.fn().mockResolvedValue({ count: 0 }),
   };
 
   const externalPessoa = {
@@ -188,6 +195,12 @@ describe('PessoaService', () => {
     pessoaVisitanteRepositoryMock.findManyAtivos.mockResolvedValue([]);
     bispoRepositoryMock.findManySemPessoa.mockResolvedValue([]);
     presbiteroRepositoryMock.findManySemPessoa.mockResolvedValue([]);
+    bispoRepositoryMock.findByPessoaId.mockResolvedValue(null);
+    presbiteroRepositoryMock.findByPessoaId.mockResolvedValue(null);
+    bispoRepositoryMock.create.mockResolvedValue({ id: 1 });
+    presbiteroRepositoryMock.create.mockResolvedValue({ id: 1 });
+    bispoRepositoryMock.deleteByPessoaId.mockResolvedValue({ count: 0 });
+    presbiteroRepositoryMock.deleteByPessoaId.mockResolvedValue({ count: 0 });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -1059,5 +1072,184 @@ describe('PessoaService', () => {
       atualizadoPorId: autorId,
     });
     expect(result.id).toBe(1);
+  });
+
+  const prepararCriacaoComSituacao = (descricao: string) => {
+    prepararCriacao();
+    vi.mocked(situacaoReligiosaService.findOne).mockResolvedValue({
+      id: 9,
+      descricao,
+    } as never);
+  };
+
+  it.each(['Bispo', 'Papa', 'Cardeal'])(
+    'create com situação %s projeta um bispo',
+    async (descricao) => {
+      prepararCriacaoComSituacao(descricao);
+
+      await service.create(createPessoaDto, autorId);
+
+      expect(bispoRepositoryMock.create).toHaveBeenCalledWith({
+        nome: externalPessoa.nome,
+        pessoaId: pessoaLocal.id,
+        cadastradoPorId: autorId,
+        atualizadoPorId: autorId,
+      });
+      expect(presbiteroRepositoryMock.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['Presbítero', 'Diácono'])(
+    'create com situação %s projeta um presbítero',
+    async (descricao) => {
+      prepararCriacaoComSituacao(descricao);
+
+      await service.create(createPessoaDto, autorId);
+
+      expect(presbiteroRepositoryMock.create).toHaveBeenCalledWith({
+        nome: externalPessoa.nome,
+        pessoaId: pessoaLocal.id,
+        cadastradoPorId: autorId,
+        atualizadoPorId: autorId,
+      });
+      expect(bispoRepositoryMock.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['Leigo', 'Arcebispo'])(
+    'create com situação %s não projeta clero',
+    async (descricao) => {
+      prepararCriacaoComSituacao(descricao);
+
+      await service.create(createPessoaDto, autorId);
+
+      expect(bispoRepositoryMock.create).not.toHaveBeenCalled();
+      expect(presbiteroRepositoryMock.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('create com comunidadeId projeta clero sem diocese nem paróquia', async () => {
+    prepararCriacaoComSituacao('Bispo');
+    comunidadeServiceMock.validarComunidadeDentroDoEscopoDeAtualizacao.mockResolvedValue(
+      {},
+    );
+    comunidadeServiceMock.adicionarPessoa.mockResolvedValue({});
+
+    await service.create(createPessoaDto, autorId, 10);
+
+    expect(bispoRepositoryMock.create).toHaveBeenCalledWith({
+      nome: externalPessoa.nome,
+      pessoaId: pessoaLocal.id,
+      cadastradoPorId: autorId,
+      atualizadoPorId: autorId,
+    });
+    expect(bispoRepositoryMock.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({ dioceseId: expect.anything() }),
+    );
+  });
+
+  it('create não duplica projeção quando já existe clero para o pessoaId', async () => {
+    prepararCriacaoComSituacao('Bispo');
+    bispoRepositoryMock.findByPessoaId.mockResolvedValue({ id: 50 });
+
+    await service.create(createPessoaDto, autorId);
+
+    expect(bispoRepositoryMock.create).not.toHaveBeenCalled();
+  });
+
+  it('create trata P2002 da unique pessoaId como projeção já existente', async () => {
+    prepararCriacaoComSituacao('Bispo');
+    bispoRepositoryMock.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('duplicado', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target: ['pessoaId'] },
+      }),
+    );
+
+    await expect(
+      service.create(createPessoaDto, autorId),
+    ).resolves.toBeDefined();
+    expect(pessoaRepositoryMock.deletePorId).not.toHaveBeenCalled();
+  });
+
+  it('create propaga P2002 de outra constraint', async () => {
+    prepararCriacaoComSituacao('Bispo');
+    bispoRepositoryMock.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('duplicado', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target: ['nome'] },
+      }),
+    );
+
+    await expect(service.create(createPessoaDto, autorId)).rejects.toThrow(
+      'duplicado',
+    );
+    expect(pessoaRepositoryMock.deletePorId).toHaveBeenCalledWith(
+      pessoaLocal.id,
+    );
+  });
+
+  it('create desfaz a pessoa quando a projeção de clero falha', async () => {
+    prepararCriacaoComSituacao('Bispo');
+    bispoRepositoryMock.create.mockRejectedValue(
+      new Error('falha na projeção'),
+    );
+
+    await expect(service.create(createPessoaDto, autorId)).rejects.toThrow(
+      'falha na projeção',
+    );
+
+    expect(bispoRepositoryMock.deleteByPessoaId).toHaveBeenCalledWith(
+      pessoaLocal.id,
+    );
+    expect(pessoaRepositoryMock.deletePorId).toHaveBeenCalledWith(
+      pessoaLocal.id,
+    );
+  });
+
+  it('create remove a projeção antes de excluir a pessoa quando o vínculo falha', async () => {
+    prepararCriacaoComSituacao('Presbítero');
+    comunidadeServiceMock.validarComunidadeDentroDoEscopoDeAtualizacao.mockResolvedValue(
+      {},
+    );
+    comunidadeServiceMock.adicionarPessoa.mockRejectedValue(
+      new Error('Falha ao vincular'),
+    );
+
+    await expect(service.create(createPessoaDto, autorId, 10)).rejects.toThrow(
+      'Falha ao vincular',
+    );
+
+    expect(presbiteroRepositoryMock.deleteByPessoaId).toHaveBeenCalledWith(
+      pessoaLocal.id,
+    );
+    expect(
+      presbiteroRepositoryMock.deleteByPessoaId.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      pessoaRepositoryMock.deletePorId.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('update de situação religiosa não projeta clero', async () => {
+    setAdminAbility();
+    vi.spyOn(service, 'findOne').mockResolvedValue({
+      id: 1,
+      externalId: 'uuid-externo',
+      cpf: '12345678901',
+    } as unknown as Awaited<ReturnType<PessoaService['findOne']>>);
+    vi.mocked(situacaoReligiosaService.findOne).mockResolvedValue({
+      id: 9,
+      descricao: 'Bispo',
+    } as never);
+    saoPedroPessoaServiceMock.updateExternalPessoa.mockResolvedValue({});
+
+    await service.update(1, { situacaoReligiosa: { id: 9 } }, autorId);
+
+    expect(bispoRepositoryMock.create).not.toHaveBeenCalled();
+    expect(presbiteroRepositoryMock.create).not.toHaveBeenCalled();
+    expect(bispoRepositoryMock.findByPessoaId).not.toHaveBeenCalled();
+    expect(presbiteroRepositoryMock.findByPessoaId).not.toHaveBeenCalled();
   });
 });
