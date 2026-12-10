@@ -1,13 +1,35 @@
 import { Injectable, HttpException, BadRequestException } from '@nestjs/common';
+import { accessibleBy } from '@casl/prisma';
 import { CreateCarismaDto } from './dto/create-carisma.dto.js';
 import { UpdateCarismaDto } from './dto/update-carisma.dto.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { PrismaService } from 'src/prisma.service.js';
-import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
+import {
+  CaslAbilityService,
+  AppAbility,
+  pessoaNoEscopoDeParoquia,
+} from 'src/casl/casl-ability/casl-ability.service.js';
 import { TIPO_CARISMA_ENUM } from 'src/commons/enums/enums.js';
 import { PessoaService } from 'src/pessoa/pessoa.service.js';
 import { CreateCarismaDaPessoaDto } from './dto/create-carisma-da-pessoa.dto.js';
 import { Pessoa } from 'neocatecumenal';
+import { Prisma } from 'src/prisma/generated-client.js';
+
+/**
+ * Escopo de pessoa para a listagem de formação de equipe: `ADMIN` fica
+ * irrestrito (`{}`); secretarias recebem apenas pessoas com vínculo ativo
+ * nas paróquias do seu escopo (paróquias vinculadas para `SECRETARIA_PAROQUIA`,
+ * paróquias dos setores das regiões vinculadas para `SECRETARIA_CNC`) ou sem
+ * vínculo ativo.
+ */
+const escopoPessoaParaEquipe = (
+  ability: AppAbility,
+): Prisma.pessoaWhereInput =>
+  ability.can('manage', 'all')
+    ? {}
+    : (pessoaNoEscopoDeParoquia(
+        accessibleBy(ability, 'read').paroquia,
+      ) as Prisma.pessoaWhereInput);
 
 @Injectable()
 export class CarismaService extends BaseService {
@@ -219,7 +241,10 @@ export class CarismaService extends BaseService {
         .map(({ id }) => id);
 
       const pessoasCarisma = await this.prisma.pessoaCarisma.findMany({
-        where: { carismaId: { in: carismaIds } },
+        where: {
+          carismaId: { in: carismaIds },
+          pessoa: { is: escopoPessoaParaEquipe(this.abilityService.ability) },
+        },
         include: {
           carisma: true,
           pessoa: true,

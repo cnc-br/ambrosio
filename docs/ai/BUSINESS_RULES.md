@@ -32,3 +32,27 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 
 ## Equipe de Catequista
 ### EQ-001 - Formato da equipe de catequista
+
+### EQ-002 - Listagem de pessoas para equipe com escopo do perfil
+
+**Descrição:** O `GET /carismas/equipe` retorna as pessoas com carisma de equipe (catequista, família em missão, família itinerante, pós crisma) respeitando o escopo territorial do usuário.
+**Regra:**
+- `SECRETARIA_PAROQUIA`: somente pessoas com vínculo ativo em comunidade de uma das suas paróquias (`usuarioParoquia`), além de pessoas sem vínculo ativo.
+- `SECRETARIA_CNC`: somente pessoas com vínculo ativo em comunidade de paróquia cujo setor pertence a uma das suas regiões (`usuarioRegiao`), além de pessoas sem vínculo ativo.
+- `ADMIN`: todas as pessoas, sem restrição.
+
+**Restrições:**
+- Catequistas de outras regiões/setores não aparecem para `SECRETARIA_CNC` (o perfil não conhece essas pessoas), evitando equipes com pessoas fora da região.
+- Pessoa sem vínculo ativo permanece no escopo (paróquia desconhecida), conforme a regra de escopo por paróquia/região.
+
+### EQ-003 - Gestão restrita da equipe e escopo das pessoas na gravação
+
+**Descrição:** Criar, editar e excluir equipes é restrito a `SECRETARIA_CNC` e `ADMIN`. Toda pessoa incluída em uma equipe (`POST /equipe` e `PATCH /equipe`) precisa estar dentro do escopo territorial do usuário.
+**Regra:**
+- Criar, editar e excluir equipes: somente `SECRETARIA_CNC` e `ADMIN`. `SECRETARIA_PAROQUIA` não grava equipes (apenas lê).
+- `POST /equipe` e `PATCH /equipe` validam todas as pessoas do payload antes de gravar qualquer vínculo: pessoa fora do escopo → 403; pessoa inexistente → 404.
+- `ADMIN` fica irrestrito.
+
+**Restrições:**
+- Nenhum vínculo `equipePessoa` é gravado se alguma pessoa do payload estiver fora do escopo.
+- `DELETE /equipe/:id` remove a equipe e seus vínculos (`equipePessoa`).

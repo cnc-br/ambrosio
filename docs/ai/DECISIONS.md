@@ -51,6 +51,13 @@ códigos externos `D` e `N` da API sao-pedro serializam como `undefined`.
 **Escopo:** a projeção ocorre apenas no `POST /pessoa`; copia `nome` e `pessoaId`, grava a autoria e deixa `dioceseId`/`paroquiaId` nulos. `PATCH /pessoa` não sincroniza. Falhas compensam pessoa e projeção conforme DI-012.
 **Status:** implementada; conclui a decisão futura D-F02 (pessoas visitantes substituídas pelas tabelas de bispo/presbítero).
 
+## D-008 — Equipes restritas a SECRETARIA_CNC/ADMIN com escopo territorial na formação
+
+**Decisão:** criar, editar e excluir equipes fica restrito a `SECRETARIA_CNC` e `ADMIN`. A listagem `GET /carismas/equipe` (pessoas com carisma de equipe) respeita o escopo territorial do perfil — paróquias para `SECRETARIA_PAROQUIA`, regiões para `SECRETARIA_CNC`, irrestrito para `ADMIN` — e `POST`/`PATCH /equipe` validam o escopo de todas as pessoas do payload antes de gravar vínculos.
+**Motivo:** o `SECRETARIA_CNC` não conhece catequistas de outras regiões/setores; listar pessoas fora da região e permitir adicioná-las por ID gerava equipes incorretas.
+**Implementação:** change `escopo-regional-equipe-catequista` — filtro `pessoaNoEscopoDeParoquia` na listagem, pré-validação com `validarPessoaDentroDoEscopoDeAtualizacao` na gravação, `delete equipe` concedido ao `SECRETARIA_CNC` no CASL e `DELETE /equipe` implementado.
+**Status:** implementada; arquivamento do change pendente.
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.
