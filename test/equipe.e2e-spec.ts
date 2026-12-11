@@ -54,6 +54,9 @@ describe('EquipeController (e2e)', () => {
       await prisma.equipePessoa.deleteMany({
         where: { equipeId: { in: ids } },
       });
+      await prisma.equipeParoquia.deleteMany({
+        where: { equipeId: { in: ids } },
+      });
       await prisma.equipe.deleteMany({ where: { id: { in: ids } } });
     }
 
@@ -70,9 +73,82 @@ describe('EquipeController (e2e)', () => {
       });
   });
 
+  it(`/${principal} (POST) - 400 | não cria equipe sem o campo paroquias`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({
+        descricao: `Equipe sem paroquias e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.statusCode).toBe(400);
+  });
+
+  it(`/${principal} (POST) - 400 | não cria equipe com paroquias vazio`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({
+        descricao: `Equipe paroquias vazio e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.statusCode).toBe(400);
+  });
+
+  it(`/${principal} (POST) - 400 | não cria equipe com paroquia de id inválido`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({
+        descricao: `Equipe paroquia invalida e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [0],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.statusCode).toBe(400);
+  });
+
+  it(`/${principal} (POST) - 400 | não cria equipe com paroquia repetida`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
+
+    const response = await request(app.getHttpServer())
+      .post(`/${principal}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({
+        descricao: `Equipe paroquia repetida e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [paroquia.id, paroquia.id],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.statusCode).toBe(400);
+  });
+
   it(`/${principal} (POST) - 201 | registra o usuário autenticado e não expõe auditoria`, async () => {
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
     const pessoa = await prisma.pessoa.findFirstOrThrow({ select: { id: true } });
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
 
     const response = await request(app.getHttpServer())
       .post(`/${principal}`)
@@ -81,11 +157,14 @@ describe('EquipeController (e2e)', () => {
         descricao: `Equipe auditoria e2e ${Date.now()}`,
         tipoEquipeId: tipoEquipe.id,
         pessoas: [{ id: pessoa.id }],
+        paroquias: [paroquia.id],
       });
 
     expect(response.status).toBe(201);
     expect(response.body.data).not.toHaveProperty('cadastradoPorId');
     expect(response.body.data).not.toHaveProperty('atualizadoPorId');
+    expect(response.body.data.paroquias).toHaveLength(1);
+    expect(response.body.data.paroquias[0].id).toBe(paroquia.id);
 
     const criada = await prisma.equipe.findUniqueOrThrow({
       where: { id: response.body.data.id },
@@ -98,15 +177,28 @@ describe('EquipeController (e2e)', () => {
     });
     expect(vinculo.cadastradoPorId).toBe(adminUserId);
     expect(vinculo.atualizadoPorId).toBe(adminUserId);
+
+    const vinculoParoquia =
+      await prisma.equipeParoquia.findFirstOrThrow({
+        where: { equipeId: criada.id, paroquiaId: paroquia.id },
+      });
+    expect(vinculoParoquia.cadastradoPorId).toBe(adminUserId);
+    expect(vinculoParoquia.atualizadoPorId).toBe(adminUserId);
   });
 
   it(`/${principal}/:id (PATCH) - 200 | registra o usuário autenticado em atualizadoPorId`, async () => {
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
     const criada = await prisma.equipe.create({
       data: {
         descricao: `Equipe update e2e ${Date.now()}`,
         tipoEquipeId: tipoEquipe.id,
       },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: criada.id, paroquiaId: paroquia.id },
     });
 
     const response = await request(app.getHttpServer())
@@ -116,10 +208,12 @@ describe('EquipeController (e2e)', () => {
         descricao: `Equipe atualizada e2e ${Date.now()}`,
         tipoEquipeId: tipoEquipe.id,
         pessoas: [],
+        paroquias: [paroquia.id],
       });
 
     expect(response.status).toBe(200);
     expect(response.body.data).not.toHaveProperty('atualizadoPorId');
+    expect(response.body.data.paroquias).toHaveLength(1);
 
     const atualizada = await prisma.equipe.findUniqueOrThrow({
       where: { id: criada.id },
@@ -127,9 +221,86 @@ describe('EquipeController (e2e)', () => {
     expect(atualizada.atualizadoPorId).toBe(adminUserId);
   });
 
+  it(`/${principal}/:id (PATCH) - 400 | não edita equipe sem o campo paroquias`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const criada = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe patch sem paroquias e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+
+    const response = await request(app.getHttpServer())
+      .patch(`/${principal}/${criada.id}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({
+        descricao: 'Equipe editada',
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.statusCode).toBe(400);
+  });
+
+  it(`/${principal} (GET) - 200 | lista equipes com suas paróquias`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
+    const criada = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe listagem e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: criada.id, paroquiaId: paroquia.id },
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(response.status).toBe(200);
+    const equipe = response.body.data.find(
+      (item: { id: number }) => item.id === criada.id,
+    );
+    expect(equipe.paroquias).toHaveLength(1);
+    expect(equipe.paroquias[0].id).toBe(paroquia.id);
+    expect(equipe).not.toHaveProperty('cadastradoPorId');
+  });
+
+  it(`/${principal}/:id (GET) - 200 | detalhe retorna as paróquias`, async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
+    const criada = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe detalhe e2e ${Date.now()}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: criada.id, paroquiaId: paroquia.id },
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/${principal}/${criada.id}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.paroquias).toHaveLength(1);
+    expect(response.body.data.paroquias[0].id).toBe(paroquia.id);
+  });
+
   it(`/${principal} (POST) - 403 | SECRETARIA_PAROQUIA não cria equipe`, async () => {
     const tokenParoquia = await login('secretaria@admin.com');
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
 
     const response = await request(app.getHttpServer())
       .post(`/${principal}`)
@@ -138,6 +309,7 @@ describe('EquipeController (e2e)', () => {
         descricao: `Equipe paroquia ${Date.now()}`,
         tipoEquipeId: tipoEquipe.id,
         pessoas: [],
+        paroquias: [paroquia.id],
       });
 
     expect(response.status).toBe(403);
@@ -148,6 +320,9 @@ describe('EquipeController (e2e)', () => {
   it(`/${principal}/:id (PATCH) - 403 | SECRETARIA_PAROQUIA não edita equipe`, async () => {
     const tokenParoquia = await login('secretaria@admin.com');
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
     const criada = await prisma.equipe.create({
       data: {
         descricao: `Equipe paroquia patch ${Date.now()}`,
@@ -162,6 +337,7 @@ describe('EquipeController (e2e)', () => {
         descricao: `Equipe paroquia patch atualizada`,
         tipoEquipeId: tipoEquipe.id,
         pessoas: [],
+        paroquias: [paroquia.id],
       });
 
     expect(response.status).toBe(403);
@@ -191,6 +367,9 @@ describe('EquipeController (e2e)', () => {
   it(`/${principal}/:id (DELETE) - 200 | ADMIN remove equipe e seus vínculos`, async () => {
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
     const pessoa = await prisma.pessoa.findFirstOrThrow({ select: { id: true } });
+    const paroquia = await prisma.paroquia.findFirstOrThrow({
+      select: { id: true },
+    });
     const equipe = await prisma.equipe.create({
       data: {
         descricao: `Equipe delete e2e ${Date.now()}`,
@@ -199,6 +378,9 @@ describe('EquipeController (e2e)', () => {
     });
     await prisma.equipePessoa.create({
       data: { equipeId: equipe.id, pessoaId: pessoa.id },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: equipe.id, paroquiaId: paroquia.id },
     });
 
     const response = await request(app.getHttpServer())
@@ -211,6 +393,10 @@ describe('EquipeController (e2e)', () => {
       where: { equipeId: equipe.id },
     });
     expect(vinculos).toBe(0);
+    const vinculosParoquia = await prisma.equipeParoquia.count({
+      where: { equipeId: equipe.id },
+    });
+    expect(vinculosParoquia).toBe(0);
     const removida = await prisma.equipe.findUnique({
       where: { id: equipe.id },
     });

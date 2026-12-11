@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
+  ArrayUnique,
   IsArray,
   IsInt,
   IsOptional,
@@ -28,6 +30,13 @@ export class CreateEquipeDto {
   @IsString()
   @MaxLength(255)
   observacao?: string;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @IsPositive({ each: true })
+  paroquias: number[];
 
   @IsArray()
   @ValidateNested({ each: true })

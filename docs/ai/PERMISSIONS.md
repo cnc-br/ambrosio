@@ -22,3 +22,6 @@ Podem fazer tudo que SECRETARIA_PAROQUIA pode fazer e ter acesso a mais paroquia
 - **Leitura da listagem de pessoas para equipe** (`GET /carismas/equipe`): acessível às secretarias com escopo — `SECRETARIA_PAROQUIA` enxerga pessoas com carisma de equipe das suas paróquias; `SECRETARIA_CNC` enxerga pessoas das paróquias dos setores das suas regiões; `ADMIN` enxerga todas. Pessoas sem vínculo ativo são incluídas.
 - **Escrita** (`POST`/`PATCH`/`DELETE /equipe`): restrita a `SECRETARIA_CNC` e `ADMIN`. `SECRETARIA_PAROQUIA` não cria, edita nem exclui equipes.
 - **Escopo na gravação**: toda pessoa incluída na equipe deve estar no escopo de atualização do usuário (região para `SECRETARIA_CNC`); pessoa fora do escopo → 403, inexistente → 404. `ADMIN` irrestrito.
+- **Paróquias atendidas** (`POST`/`PATCH /equipe`): `paroquias` é obrigatório (ao menos uma) e cada paróquia deve existir (404) e pertencer a um setor de região vinculada ao usuário (403). `ADMIN` é irrestrito quanto à região.
+- **Escopo da equipe**: editar/excluir exige que todas as paróquias atuais da equipe estejam nas regiões do usuário; caso contrário → 403; equipe inexistente → 404.
+- **Respostas**: `POST`, `PATCH`, `GET /equipe` e `GET /equipe/:id` expõem `paroquias`; a autoria (`cadastradoPorId`/`atualizadoPorId`) nunca é exposta.

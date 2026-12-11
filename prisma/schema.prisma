@@ -335,6 +335,7 @@ model paroquia {
   endereco         endereco          @relation(fields: [enderecoId], references: [id])
   setor            setor             @relation(fields: [setorId], references: [id])
   usuarioParoquias usuarioParoquia[]
+  equipes          equipeParoquia[]
   cadastradoPorId  String?
   atualizadoPorId  String?
   cadastradoPor    user?             @relation("ParoquiaCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
@@ -388,6 +389,7 @@ model equipe {
   comunidadeEtapas comunidadeEtapa[]
   tipoEquipe       tipoEquipe        @relation(fields: [tipoEquipeId], references: [id])
   equipePessoas    equipePessoa[]
+  equipeParoquias  equipeParoquia[]
   cadastradoPorId  String?
   atualizadoPorId  String?
   cadastradoPor    user?             @relation("EquipeCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
@@ -412,6 +414,27 @@ model equipePessoa {
   atualizadoPor   user?    @relation("EquipePessoaAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
 
   @@unique([equipeId, pessoaId])
+  @@index([cadastradoPorId])
+  @@index([atualizadoPorId])
+}
+
+model equipeParoquia {
+  id              Int      @id @default(autoincrement())
+  equipeId        Int
+  paroquiaId      Int
+  observacao      String?  @db.VarChar(255)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
+  equipe          equipe   @relation(fields: [equipeId], references: [id], onDelete: Cascade)
+  paroquia        paroquia @relation(fields: [paroquiaId], references: [id], onDelete: Cascade)
+  cadastradoPorId String?
+  atualizadoPorId String?
+  cadastradoPor   user?    @relation("EquipeParoquiaCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor   user?    @relation("EquipeParoquiaAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([equipeId, paroquiaId])
+  @@index([equipeId])
+  @@index([paroquiaId])
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
 }
@@ -506,6 +529,8 @@ model user {
   equipesAtualizadas              equipe[]              @relation("EquipeAtualizadoPor")
   equipePessoasCadastrados        equipePessoa[]        @relation("EquipePessoaCadastradoPor")
   equipePessoasAtualizados        equipePessoa[]        @relation("EquipePessoaAtualizadoPor")
+  equipeParoquiasCadastradas      equipeParoquia[]      @relation("EquipeParoquiaCadastradoPor")
+  equipeParoquiasAtualizadas      equipeParoquia[]      @relation("EquipeParoquiaAtualizadoPor")
   localidadesCadastradas          localidade[]          @relation("LocalidadeCadastradoPor")
   localidadesAtualizadas          localidade[]          @relation("LocalidadeAtualizadoPor")
   tiposLocalidadeCadastrados      tipoLocalidade[]      @relation("TipoLocalidadeCadastradoPor")

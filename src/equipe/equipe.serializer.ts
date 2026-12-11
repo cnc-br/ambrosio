@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Equipe, Pessoa } from 'neocatecumenal';
+import { Equipe, Paroquia, Pessoa } from 'neocatecumenal';
 
 export function serializeEquipeResponse(
   equipe: any,
@@ -10,6 +10,10 @@ export function serializeEquipeResponse(
     descricao: equipe.descricao,
     tipoEquipe: equipe.tipoEquipe,
     pessoas,
+    paroquias:
+      equipe.equipeParoquias?.map(
+        (vinculo: { paroquia: Paroquia }) => vinculo.paroquia,
+      ) ?? [],
     observacao: equipe.observacao,
     createdAt: equipe.createdAt,
     updatedAt: equipe.updatedAt,

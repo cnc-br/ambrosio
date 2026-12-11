@@ -315,11 +315,15 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       select: { id: true },
     });
     if (equipesTeste.length) {
+      const equipeIds = equipesTeste.map((e) => e.id);
       await prisma.equipePessoa.deleteMany({
-        where: { equipeId: { in: equipesTeste.map((e) => e.id) } },
+        where: { equipeId: { in: equipeIds } },
+      });
+      await prisma.equipeParoquia.deleteMany({
+        where: { equipeId: { in: equipeIds } },
       });
       await prisma.equipe.deleteMany({
-        where: { id: { in: equipesTeste.map((e) => e.id) } },
+        where: { id: { in: equipeIds } },
       });
     }
 
@@ -560,7 +564,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
     expect(ids).not.toContain(pessoaOutra.id);
   });
 
-  it('/equipe (POST) - 201 | SECRETARIA_CNC cria equipe com pessoa da própria região', async () => {
+  it('/equipe (POST) - 201 | SECRETARIA_CNC cria equipe com pessoa e paróquia da própria região', async () => {
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
 
     const response = await request(app.getHttpServer())
@@ -570,10 +574,21 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
         descricao: `Equipe CNC região ${sufixo}`,
         tipoEquipeId: tipoEquipe.id,
         pessoas: [{ id: pessoaPropria.id }],
+        paroquias: [paroquiaPropria.id],
       });
 
     expect(response.status).toBe(201);
     expect(response.body.data).toHaveProperty('id');
+    expect(response.body.data.paroquias).toHaveLength(1);
+    expect(response.body.data.paroquias[0].id).toBe(paroquiaPropria.id);
+
+    const vinculo = await prisma.equipeParoquia.findFirstOrThrow({
+      where: {
+        equipeId: response.body.data.id,
+        paroquiaId: paroquiaPropria.id,
+      },
+    });
+    expect(vinculo.cadastradoPorId).toBe(cncUserId);
   });
 
   it('/equipe (POST) - 403 | SECRETARIA_CNC não cria equipe com pessoa de outra região', async () => {
@@ -583,14 +598,199 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .post('/equipe')
       .set('Authorization', `Bearer ${tokenCnc}`)
       .send({
-        descricao: `Equipe CNC outra região ${sufixo}`,
+        descricao: `Equipe CNC outra região pessoa ${sufixo}`,
         tipoEquipeId: tipoEquipe.id,
         pessoas: [{ id: pessoaOutra.id }],
+        paroquias: [paroquiaPropria.id],
       });
 
     expect(response.status).toBe(403);
     expect(response.body.error).toBe('Forbidden');
     expect(response.body.statusCode).toBe(403);
+
+    const criada = await prisma.equipe.findFirst({
+      where: { descricao: `Equipe CNC outra região pessoa ${sufixo}` },
+    });
+    expect(criada).toBeNull();
+  });
+
+  it('/equipe (POST) - 403 | SECRETARIA_CNC não cria equipe com paróquia de outra região', async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+
+    const response = await request(app.getHttpServer())
+      .post('/equipe')
+      .set('Authorization', `Bearer ${tokenCnc}`)
+      .send({
+        descricao: `Equipe CNC outra região paróquia ${sufixo}`,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [paroquiaExterna.id],
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Forbidden');
+    expect(response.body.statusCode).toBe(403);
+
+    const criada = await prisma.equipe.findFirst({
+      where: { descricao: `Equipe CNC outra região paróquia ${sufixo}` },
+    });
+    expect(criada).toBeNull();
+  });
+
+  it('/equipe (POST) - 404 | SECRETARIA_CNC não cria equipe com paróquia inexistente', async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+
+    const response = await request(app.getHttpServer())
+      .post('/equipe')
+      .set('Authorization', `Bearer ${tokenCnc}`)
+      .send({
+        descricao: `Equipe CNC paróquia inexistente ${sufixo}`,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [999999999],
+      });
+
+    expect(response.status).toBe(404);
+
+    const criada = await prisma.equipe.findFirst({
+      where: { descricao: `Equipe CNC paróquia inexistente ${sufixo}` },
+    });
+    expect(criada).toBeNull();
+  });
+
+  it('/equipe/:id (PATCH) - 403 | SECRETARIA_CNC não edita equipe de outra região', async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const equipe = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe CNC patch outra região ${sufixo}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: equipe.id, paroquiaId: paroquiaExterna.id },
+    });
+
+    const response = await request(app.getHttpServer())
+      .patch(`/equipe/${equipe.id}`)
+      .set('Authorization', `Bearer ${tokenCnc}`)
+      .send({
+        descricao: 'Equipe CNC patch outra região alterada',
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [paroquiaPropria.id],
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Forbidden');
+    expect(response.body.statusCode).toBe(403);
+
+    const inalterada = await prisma.equipe.findUniqueOrThrow({
+      where: { id: equipe.id },
+    });
+    expect(inalterada.descricao).toBe(`Equipe CNC patch outra região ${sufixo}`);
+    const vinculos = await prisma.equipeParoquia.findMany({
+      where: { equipeId: equipe.id },
+      select: { paroquiaId: true },
+    });
+    expect(vinculos).toEqual([{ paroquiaId: paroquiaExterna.id }]);
+  });
+
+  it('/equipe/:id (PATCH) - 403 | SECRETARIA_CNC não vincula paróquia de outra região', async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const equipe = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe CNC patch paróquia externa ${sufixo}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: equipe.id, paroquiaId: paroquiaPropria.id },
+    });
+
+    const response = await request(app.getHttpServer())
+      .patch(`/equipe/${equipe.id}`)
+      .set('Authorization', `Bearer ${tokenCnc}`)
+      .send({
+        descricao: equipe.descricao,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [paroquiaExterna.id],
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Forbidden');
+    expect(response.body.statusCode).toBe(403);
+
+    const vinculos = await prisma.equipeParoquia.findMany({
+      where: { equipeId: equipe.id },
+      select: { paroquiaId: true },
+    });
+    expect(vinculos).toEqual([{ paroquiaId: paroquiaPropria.id }]);
+  });
+
+  it('/equipe/:id (PATCH) - 200 | SECRETARIA_CNC substitui as paróquias atendidas', async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const outraParoquiaPropria = await prisma.paroquia.findFirstOrThrow({
+      where: {
+        setor: { regiao: { usuarioRegioes: { some: { userId: cncUserId } } } },
+        id: { not: paroquiaPropria.id },
+      },
+    });
+    const equipe = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe CNC patch substituir ${sufixo}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: equipe.id, paroquiaId: paroquiaPropria.id },
+    });
+
+    const response = await request(app.getHttpServer())
+      .patch(`/equipe/${equipe.id}`)
+      .set('Authorization', `Bearer ${tokenCnc}`)
+      .send({
+        descricao: equipe.descricao,
+        tipoEquipeId: tipoEquipe.id,
+        pessoas: [],
+        paroquias: [outraParoquiaPropria.id],
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.paroquias).toHaveLength(1);
+    expect(response.body.data.paroquias[0].id).toBe(outraParoquiaPropria.id);
+
+    const vinculos = await prisma.equipeParoquia.findMany({
+      where: { equipeId: equipe.id },
+      select: { paroquiaId: true },
+    });
+    expect(vinculos).toEqual([{ paroquiaId: outraParoquiaPropria.id }]);
+  });
+
+  it('/equipe/:id (DELETE) - 403 | SECRETARIA_CNC não exclui equipe de outra região', async () => {
+    const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+    const equipe = await prisma.equipe.create({
+      data: {
+        descricao: `Equipe CNC delete outra região ${sufixo}`,
+        tipoEquipeId: tipoEquipe.id,
+      },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: equipe.id, paroquiaId: paroquiaExterna.id },
+    });
+
+    const response = await request(app.getHttpServer())
+      .delete(`/equipe/${equipe.id}`)
+      .set('Authorization', `Bearer ${tokenCnc}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Forbidden');
+    expect(response.body.statusCode).toBe(403);
+
+    const aindaExiste = await prisma.equipe.findUnique({
+      where: { id: equipe.id },
+    });
+    expect(aindaExiste).not.toBeNull();
   });
 
   it('/equipe/:id (DELETE) - 200 | SECRETARIA_CNC exclui equipe e seus vínculos', async () => {
@@ -604,6 +804,9 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
     await prisma.equipePessoa.create({
       data: { equipeId: equipe.id, pessoaId: pessoaPropria.id },
     });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: equipe.id, paroquiaId: paroquiaPropria.id },
+    });
 
     const response = await request(app.getHttpServer())
       .delete(`/equipe/${equipe.id}`)
@@ -615,5 +818,9 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       where: { equipeId: equipe.id },
     });
     expect(vinculos).toBe(0);
+    const vinculosParoquia = await prisma.equipeParoquia.count({
+      where: { equipeId: equipe.id },
+    });
+    expect(vinculosParoquia).toBe(0);
   });
 });
