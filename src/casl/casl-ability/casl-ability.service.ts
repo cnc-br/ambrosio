@@ -244,6 +244,7 @@ const secretariaPorRegiao: DefinePermissions = (user, builder) => {
     { action: 'update', subject: 'setor' },
     { action: 'create', subject: 'equipe' },
     { action: 'update', subject: 'equipe' },
+    { action: 'delete', subject: 'equipe' },
   ]);
 };
 

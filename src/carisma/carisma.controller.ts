@@ -63,7 +63,7 @@ export class CarismaController {
   @Get('equipe')
   @ApiOkResponse({
     description:
-      'Retorna todas as pessoas que possuem carismas para formar uma equipe especializada em algum seviço: Ex: Pos Crisma, Catequitas, Familia Missão, etc.',
+      'Retorna as pessoas que possuem carismas para formar uma equipe especializada em algum serviço (pós crisma, catequistas, família em missão, etc.), respeitando o escopo do perfil: SECRETARIA_PAROQUIA enxerga pessoas das suas paróquias, SECRETARIA_CNC enxerga pessoas das suas regiões e ADMIN enxerga todas; pessoas sem vínculo ativo são incluídas.',
   })
   findPessoasComCarismas() {
     return this.carismaService.findAllPessoaComCarismaParaEquipe();

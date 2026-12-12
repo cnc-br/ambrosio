@@ -51,6 +51,20 @@ códigos externos `D` e `N` da API sao-pedro serializam como `undefined`.
 **Escopo:** a projeção ocorre apenas no `POST /pessoa`; copia `nome` e `pessoaId`, grava a autoria e deixa `dioceseId`/`paroquiaId` nulos. `PATCH /pessoa` não sincroniza. Falhas compensam pessoa e projeção conforme DI-012.
 **Status:** implementada; conclui a decisão futura D-F02 (pessoas visitantes substituídas pelas tabelas de bispo/presbítero).
 
+## D-008 — Equipes restritas a SECRETARIA_CNC/ADMIN com escopo territorial na formação
+
+**Decisão:** criar, editar e excluir equipes fica restrito a `SECRETARIA_CNC` e `ADMIN`. A listagem `GET /carismas/equipe` (pessoas com carisma de equipe) respeita o escopo territorial do perfil — paróquias para `SECRETARIA_PAROQUIA`, regiões para `SECRETARIA_CNC`, irrestrito para `ADMIN` — e `POST`/`PATCH /equipe` validam o escopo de todas as pessoas do payload antes de gravar vínculos.
+**Motivo:** o `SECRETARIA_CNC` não conhece catequistas de outras regiões/setores; listar pessoas fora da região e permitir adicioná-las por ID gerava equipes incorretas.
+**Implementação:** change `escopo-regional-equipe-catequista` — filtro `pessoaNoEscopoDeParoquia` na listagem, pré-validação com `validarPessoaDentroDoEscopoDeAtualizacao` na gravação, `delete equipe` concedido ao `SECRETARIA_CNC` no CASL e `DELETE /equipe` implementado.
+**Status:** implementada; arquivamento do change pendente.
+
+## D-009 — Equipe vinculada às paróquias que atende
+
+**Decisão:** toda equipe de catequista deve informar as paróquias que atende em `POST`/`PATCH /equipe` (`paroquias`, ao menos uma). O vínculo fica na tabela `equipeParoquia`, com unique `(equipeId, paroquiaId)`, auditoria e `onDelete: Cascade` em equipe e paróquia. Cada paróquia precisa existir e pertencer a um setor de região vinculada ao usuário (`SECRETARIA_CNC`); editar/excluir exige que as paróquias atuais da equipe estejam nas regiões do usuário; `ADMIN` é irrestrito. No `PATCH`, o array substitui o conjunto e as respostas expõem `paroquias`.
+**Motivo:** saber qual equipe catequiza cada paróquia e impedir que o `SECRETARIA_CNC` gerencie equipes fora das suas regiões, sem depender de validação apenas no frontend.
+**Implementação:** change `vincular-paroquias-equipe` — model `equipeParoquia` + migration, DTO `paroquias` obrigatório, validação via `accessibleBy(ability, 'read').paroquia`, sincronização transacional por diferença no `PATCH`, `EquipeRepository` e `PAROQUIA_BASICA_SELECT` na resposta.
+**Status:** implementada; change arquivado em `2026-12-10-vincular-paroquias-equipe`.
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.

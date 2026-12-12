@@ -1,18 +1,39 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { UserRoleEnum } from 'neocatecumenal';
+import {
+  CaslAbilityService,
+  pessoaNoEscopoDeParoquia,
+} from 'src/casl/casl-ability/casl-ability.service.js';
 import { CarismaService } from './carisma.service.js';
 
 describe('CarismaService', () => {
   describe('findAllPessoaComCarismaParaEquipe', () => {
+    const carismasSeed = [
+      { id: 41, descricao: 'Catequistas' },
+      { id: 42, descricao: 'Família em Missão' },
+      { id: 43, descricao: 'Familia Itinerante' },
+      { id: 44, descricao: 'Pós Crisma' },
+      { id: 45, descricao: 'Outro carisma' },
+    ];
+
+    const criarServiceComAbility = (
+      prisma: unknown,
+      role: UserRoleEnum,
+      userId: string,
+    ) => {
+      const ability = new CaslAbilityService();
+      ability.createForUser({ id: userId, role } as never);
+      return new CarismaService(
+        prisma as never,
+        { findOne: vi.fn() } as never,
+        ability,
+      );
+    };
+
     it('usa os IDs dos carismas encontrados pelas descrições no banco', async () => {
       const prisma = {
         carisma: {
-          findMany: vi.fn().mockResolvedValue([
-            { id: 41, descricao: 'Catequistas' },
-            { id: 42, descricao: 'Família em Missão' },
-            { id: 43, descricao: 'Familia Itinerante' },
-            { id: 44, descricao: 'Pós Crisma' },
-            { id: 45, descricao: 'Outro carisma' },
-          ]),
+          findMany: vi.fn().mockResolvedValue(carismasSeed),
         },
         pessoaCarisma: {
           findMany: vi.fn().mockResolvedValue([]),
@@ -28,7 +49,87 @@ describe('CarismaService', () => {
 
       expect(prisma.pessoaCarisma.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { carismaId: { in: [41, 42, 43, 44] } },
+          where: expect.objectContaining({
+            carismaId: { in: [41, 42, 43, 44] },
+          }),
+        }),
+      );
+    });
+
+    it('ADMIN busca pessoas sem filtro de escopo', async () => {
+      const prisma = {
+        carisma: { findMany: vi.fn().mockResolvedValue(carismasSeed) },
+        pessoaCarisma: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+      const service = criarServiceComAbility(
+        prisma,
+        UserRoleEnum.ADMIN,
+        'usuario-admin',
+      );
+
+      await service.findAllPessoaComCarismaParaEquipe();
+
+      expect(prisma.pessoaCarisma.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ pessoa: { is: {} } }),
+        }),
+      );
+    });
+
+    it('SECRETARIA_CNC filtra pessoas pelo escopo das regiões ou sem vínculo ativo', async () => {
+      const prisma = {
+        carisma: { findMany: vi.fn().mockResolvedValue(carismasSeed) },
+        pessoaCarisma: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+      const service = criarServiceComAbility(
+        prisma,
+        UserRoleEnum.SECRETARIA_CNC,
+        'usuario-cnc',
+      );
+
+      await service.findAllPessoaComCarismaParaEquipe();
+
+      const escopoEsperado = pessoaNoEscopoDeParoquia({
+        OR: [
+          {
+            setor: {
+              is: {
+                regiao: {
+                  is: { usuarioRegioes: { some: { userId: 'usuario-cnc' } } },
+                },
+              },
+            },
+          },
+        ],
+      });
+
+      expect(prisma.pessoaCarisma.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ pessoa: { is: escopoEsperado } }),
+        }),
+      );
+    });
+
+    it('SECRETARIA_PAROQUIA filtra pessoas pelo escopo das paróquias ou sem vínculo ativo', async () => {
+      const prisma = {
+        carisma: { findMany: vi.fn().mockResolvedValue(carismasSeed) },
+        pessoaCarisma: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+      const service = criarServiceComAbility(
+        prisma,
+        UserRoleEnum.SECRETARIA_PAROQUIA,
+        'usuario-secretaria',
+      );
+
+      await service.findAllPessoaComCarismaParaEquipe();
+
+      const escopoEsperado = pessoaNoEscopoDeParoquia({
+        OR: [{ usuarioParoquias: { some: { userId: 'usuario-secretaria' } } }],
+      });
+
+      expect(prisma.pessoaCarisma.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ pessoa: { is: escopoEsperado } }),
         }),
       );
     });

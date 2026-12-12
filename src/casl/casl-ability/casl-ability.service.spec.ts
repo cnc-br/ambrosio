@@ -91,6 +91,13 @@ describe('CaslAbilityService', () => {
       expect(service.ability.can('create', 'etapa')).toBe(true);
     });
 
+    it('não gerencia equipes', () => {
+      expect(service.ability.can('read', 'equipe')).toBe(true);
+      expect(service.ability.can('create', 'equipe')).toBe(false);
+      expect(service.ability.can('update', 'equipe')).toBe(false);
+      expect(service.ability.can('delete', 'equipe')).toBe(false);
+    });
+
     it('não gerencia paróquias', () => {
       expect(service.ability.can('create', 'paroquia')).toBe(false);
       expect(service.ability.can('update', 'paroquia')).toBe(false);
@@ -169,6 +176,12 @@ describe('CaslAbilityService', () => {
       expect(service.ability.can('read', 'carisma')).toBe(true);
       expect(service.ability.can('read', 'localidade')).toBe(true);
       expect(service.ability.can('create', 'etapa')).toBe(true);
+    });
+
+    it('gerencia equipes (create/update/delete)', () => {
+      for (const action of ['create', 'update', 'delete'] as const) {
+        expect(service.ability.can(action, 'equipe')).toBe(true);
+      }
     });
 
     it('gerencia paróquias somente dentro das regiões do usuário', () => {
