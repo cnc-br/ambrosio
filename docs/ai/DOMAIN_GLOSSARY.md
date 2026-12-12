@@ -23,6 +23,8 @@ Pessoas podem ter carismas.
 **Catequista**: A equipe de catequistas são as pessoas que são responsáveis pela evangelização da comunidade. 
 São os catequistas de uma comunidade. Esses catequistas podem ser eleitos dentro da comunidade. Cada comunidade elege seus catequistas quando chegam na etapa do 2º Escrutinio. Catequistas de comunidades mais velhas pode catequisar para formar novas comunidades.
 
+**Paróquias atendidas**: uma equipe de catequistas atende uma ou mais paróquias. O vínculo fica em `equipeParoquia` e a equipe é gerenciada por quem tem as regiões dessas paróquias (o escopo regional segue `paróquia → setor → região`).
+
 ## Diocese
 Circunscrição eclesiástica. Pode ter várias paroquias.
 

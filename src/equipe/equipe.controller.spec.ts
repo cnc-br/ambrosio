@@ -16,6 +16,7 @@ import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.s
 import { HttpModule } from '@nestjs/axios';
 import { JwtService } from '@nestjs/jwt';
 import { SaoPedroContatoService } from 'src/external/sao-pedro/sao-pedro-contato.service.js';
+import { EquipeRepository } from './equipe.repository.js';
 
 describe('EquipeController', () => {
   let controller: EquipeController;
@@ -34,6 +35,7 @@ describe('EquipeController', () => {
         { provide: BispoRepository, useValue: {} },
         { provide: PresbiteroRepository, useValue: {} },
         { provide: ComunidadeService, useValue: {} },
+        { provide: EquipeRepository, useValue: {} },
         SaoPedroPessoaService,
         SaoPedroAuthService,
         SaoPedroContatoService,

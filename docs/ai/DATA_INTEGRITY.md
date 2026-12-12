@@ -28,7 +28,7 @@ Regra completa em [`openspec/specs/auditoria-usuario/spec.md`](../../openspec/sp
 - A autoria vem **do contexto autenticado** (`@CurrentUser('id')`), nunca do payload.
 - Em rotas públicas, usar `OptionalAuthGuard`; grava o id quando há token, `NULL` quando não há.
 - `cadastradoPorId`/`atualizadoPorId` **não podem aparecer** nas respostas (o `AuditoriaInterceptor` remove).
-- Tabelas de vínculo simples (`pessoaEndereco`, `pessoaCarisma`, `pessoaCasal`, `equipePessoa`, `comunidadePessoa`) **também** têm auditoria no schema atual.
+- Tabelas de vínculo simples (`pessoaEndereco`, `pessoaCarisma`, `pessoaCasal`, `equipePessoa`, `equipeParoquia`, `comunidadePessoa`) **também** têm auditoria no schema atual.
 
 ---
 
@@ -38,7 +38,8 @@ Comportamento de exclusão definido no schema:
 
 | Comportamento | Relações | Efeito |
 |---|---|---|
-| `onDelete: Cascade` | `pessoaCarisma`, `pessoaEndereco`, `pessoaCasal`, `passaportePessoa`, `equipePessoa` | Excluir `pessoa`/`carisma`/`equipe` remove os vínculos |
+| `onDelete: Cascade` | `pessoaCarisma`, `pessoaEndereco`, `pessoaCasal`, `passaportePessoa`, `equipePessoa`, `equipeParoquia` (→ `equipe`) | Excluir `pessoa`/`carisma`/`equipe` remove os vínculos |
+| `onDelete: Cascade` | `equipeParoquia` (→ `paroquia`) | Excluir uma `paroquia` sem comunidades remove os vínculos com equipes; a exclusão continua bloqueada quando há comunidades (DI-011) |
 | `onDelete: Cascade` | `comunidade` (→ `paroquia`), `comunidadeEtapa` (→ `comunidade`, `etapa`), `comunidadePessoa` (→ `comunidade`, `pessoa`), `comunidadeHistorico` (→ `comunidade`) | Excluir `paroquia` remove suas comunidades e, em cascata, vínculos/histórico/etapas |
 | `onDelete: Cascade` | `usuarioParoquia`, `usuarioRegiao` | Excluir `user`/`paroquia`/`regiao` remove os vínculos de escopo |
 | `onDelete: SetNull` | FKs de auditoria (`cadastradoPor`, `atualizadoPor`) | Excluir `user` mantém o registro e zera a autoria |
@@ -68,6 +69,7 @@ Comportamento de exclusão definido no schema:
 | `pessoaCarisma` | `(pessoaId, carismaId)` |
 | `pessoaCasal` | `(pessoaMaridoId, pessoaMulherId)` |
 | `equipePessoa` | `(equipeId, pessoaId)` |
+| `equipeParoquia` | `(equipeId, paroquiaId)` |
 | `comunidadePessoa` | `(comunidadeId, pessoaId)` |
 | `comunidade` | `(numeroDaComunidade, paroquiaId)` |
 | `usuarioParoquia` | `(userId, paroquiaId)` |
@@ -129,6 +131,15 @@ Excluir uma `paroquia` que ainda possui `comunidade` **deve falhar**, preservand
 - **Localização**: o bispo pertence a uma diocese e não tem paróquia própria; a paróquia exibida é derivada do vínculo da pessoa com a comunidade. O presbítero pode ter uma paróquia de trabalho (`paroquiaId`) que pode diferir da paróquia da comunidade onde caminha.
 - `PATCH /pessoa` **não** cria, altera nem remove registros de clero.
 
+### DI-013 — Equipe atende ao menos uma paróquia
+
+Toda `equipe` deve ter ao menos um vínculo em `equipeParoquia`; o banco garante a unicidade do par `(equipeId, paroquiaId)`, mas a obrigatoriedade de ao menos uma paróquia é regra de aplicação (`POST`/`PATCH /equipe`).
+- O conjunto de paróquias é substituído no `PATCH`: vínculos ausentes são removidos, novos são criados e os mantidos preservam autoria/`createdAt`.
+- Cada paróquia vinculada deve pertencer a um setor de região do usuário (`SECRETARIA_CNC`); a diocese não define escopo.
+- Excluir uma paróquia sem comunidades remove os vínculos com equipes (Cascade), sem bloquear a exclusão; com comunidades vale DI-011.
+- Equipes anteriores à migration permanecem sem vínculo até a primeira edição (sem backfill).
+- Regra de negócio: `BUSINESS_RULES.md` EQ-004; decisão: `DECISIONS.md` D-009.
+
 ---
 
 ## 6. Operações compostas (atomicidade)
@@ -138,6 +149,7 @@ Regras já especificadas:
 - **`POST /pessoa?comunidadeId=N`**: valida comunidade e escopo **antes** de criar a pessoa. Se o vínculo `comunidadePessoa` falhar depois, o cadastro local da pessoa é **desfeito** e o erro propagado (`openspec/specs/pessoa/spec.md`).
 - **`POST /pessoa` com situação de clero**: cria a pessoa e projeta o registro em `bispo`/`presbitero`. Se a projeção falhar, a pessoa é removida; se o vínculo com a comunidade falhar, a projeção e a pessoa são removidas, nessa ordem (DI-012).
 - **`POST /comunidade`**: cria a comunidade e o registro em `comunidadeHistorico`; se o histórico falhar, a comunidade é removida (compensação em `comunidade.service.ts`).
+- **`POST /equipe` e `PATCH /equipe`**: validam paróquias e pessoas **antes** da escrita e gravam equipe, `equipePessoa` e `equipeParoquia` em uma única `$transaction` (`equipe.repository.ts`). No `PATCH`, o conjunto de paróquias é sincronizado por diferença dentro da transação.
 - **Criação de usuário / paróquia / diocese**: há fluxos que usam `$transaction` (`users.service.ts`, `paroquia.service.ts`, `diocese.service.ts`).
 
 Diretriz: se a operação toca mais de uma tabela e **não** houver compensação explícita testada, use `$transaction`.

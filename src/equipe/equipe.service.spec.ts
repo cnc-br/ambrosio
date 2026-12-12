@@ -16,6 +16,7 @@ import { HttpModule } from '@nestjs/axios';
 import { SaoPedroAuthService } from 'src/external/sao-pedro/sao-pedro-auth.service.js';
 import { SaoPedroContatoService } from 'src/external/sao-pedro/sao-pedro-contato.service.js';
 import { UserRoleEnum } from 'neocatecumenal';
+import { EquipeRepository } from './equipe.repository.js';
 
 describe('EquipeService', () => {
   let service: EquipeService;
@@ -35,6 +36,7 @@ describe('EquipeService', () => {
         { provide: BispoRepository, useValue: {} },
         { provide: PresbiteroRepository, useValue: {} },
         { provide: ComunidadeService, useValue: {} },
+        { provide: EquipeRepository, useValue: {} },
         SaoPedroPessoaService,
         SaoPedroAuthService,
         SaoPedroContatoService,
@@ -55,317 +57,354 @@ describe('EquipeService', () => {
     expect(abilityService).toBeDefined();
   });
 
-  describe('auditoria de usuário', () => {
-    const criarService = (prismaMock: unknown, pessoaServiceMock: unknown) => {
-      const ability = new CaslAbilityService();
-      ability.createForUser({
-        id: 'usuario-autor',
-        role: UserRoleEnum.ADMIN,
-      } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
-      return new EquipeService(
-        prismaMock as never,
-        { findOne: vi.fn().mockResolvedValue({ id: 1 }) } as never,
-        pessoaServiceMock as never,
-        ability,
-      );
+  describe('helpers', () => {
+    const equipeComVinculos = {
+      id: 1,
+      descricao: 'Equipe',
+      tipoEquipe: { id: 1, descricao: 'Catequista' },
+      observacao: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      equipePessoas: [],
+      equipeParoquias: [{ paroquia: { id: 10, descricao: 'Paróquia' } }],
     };
 
-    it('create grava a autoria na equipe e no vínculo equipePessoa', async () => {
-      const equipeCreate = vi
+    const repositoryBase = () => ({
+      findManyParaListagem: vi.fn().mockResolvedValue([]),
+      findDetalhadoPorId: vi.fn().mockResolvedValue(equipeComVinculos),
+      findEquipeComParoquias: vi
         .fn()
-        .mockResolvedValue({ id: 1, descricao: 'Equipe' });
-      const upsert = vi.fn().mockResolvedValue({ id: 1 });
-      const prismaMock = {
-        equipe: {
-          create: equipeCreate,
-          findUnique: vi.fn().mockResolvedValue({ id: 1 }),
-        },
-        equipePessoa: { upsert },
-      };
+        .mockResolvedValue({ id: 1, equipeParoquias: [{ paroquiaId: 10 }] }),
+      findParoquiaNoEscopo: vi.fn().mockResolvedValue({ id: 10 }),
+      findParoquiaPorId: vi.fn().mockResolvedValue({ id: 10 }),
+      criarComVinculos: vi.fn().mockResolvedValue(equipeComVinculos),
+      atualizarComVinculos: vi.fn().mockResolvedValue(equipeComVinculos),
+      removeComVinculos: vi.fn().mockResolvedValue({ id: 1 }),
+    });
 
-      const modulo = criarService(prismaMock, {
-        findOne: vi.fn().mockResolvedValue({ id: 2 }),
-        validarPessoaDentroDoEscopoDeAtualizacao: vi
-          .fn()
-          .mockResolvedValue({ id: 2 }),
-      });
+    const pessoaServiceBase = () => ({
+      findOne: vi.fn().mockResolvedValue({ id: 2 }),
+      validarPessoaDentroDoEscopoDeAtualizacao: vi
+        .fn()
+        .mockResolvedValue({ id: 2 }),
+    });
 
-      await modulo.create(
+    const criarService = ({
+      repository = repositoryBase(),
+      pessoaService = pessoaServiceBase(),
+      role = UserRoleEnum.SECRETARIA_CNC,
+      userId = 'usuario-cnc',
+    }: {
+      repository?: ReturnType<typeof repositoryBase>;
+      pessoaService?: ReturnType<typeof pessoaServiceBase>;
+      role?: UserRoleEnum;
+      userId?: string;
+    } = {}) => {
+      const ability = new CaslAbilityService();
+      ability.createForUser({
+        id: userId,
+        role,
+      } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+
+      const service = new EquipeService(
+        repository as never,
+        { findOne: vi.fn().mockResolvedValue({ id: 1 }) } as never,
+        pessoaService as never,
+        ability,
+      );
+
+      return { service, repository, pessoaService };
+    };
+
+    it('create valida escopo de paróquias/pessoas e delega a escrita ao repositório', async () => {
+      const { service, repository, pessoaService } = criarService();
+
+      const result = await service.create(
         {
           descricao: 'Equipe',
           tipoEquipeId: 1,
           pessoas: [{ id: 2 }],
-        } as never,
+          paroquias: [10],
+        },
         'usuario-autor',
       );
 
-      expect(equipeCreate).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          cadastradoPorId: 'usuario-autor',
-          atualizadoPorId: 'usuario-autor',
-        }),
-      });
-      expect(upsert).toHaveBeenCalledWith({
-        where: { equipeId_pessoaId: { equipeId: 1, pessoaId: 2 } },
-        update: expect.objectContaining({ atualizadoPorId: 'usuario-autor' }),
-        create: expect.objectContaining({
-          cadastradoPorId: 'usuario-autor',
-          atualizadoPorId: 'usuario-autor',
-        }),
-      });
+      expect(repository.findParoquiaNoEscopo).toHaveBeenCalled();
+      expect(
+        pessoaService.validarPessoaDentroDoEscopoDeAtualizacao,
+      ).toHaveBeenCalledWith(2);
+      expect(repository.criarComVinculos).toHaveBeenCalledWith(
+        {
+          descricao: 'Equipe',
+          tipoEquipeId: 1,
+          observacao: undefined,
+          pessoas: [{ id: 2 }],
+          paroquias: [10],
+        },
+        'usuario-autor',
+      );
+      expect(result.paroquias).toEqual([{ id: 10, descricao: 'Paróquia' }]);
     });
 
-    it('update grava atualizadoPorId na equipe e no vínculo atualizado', async () => {
-      const equipeUpdate = vi.fn().mockResolvedValue({ id: 1 });
-      const upsert = vi.fn().mockResolvedValue({ id: 1 });
-      const prismaMock = {
-        equipe: {
-          update: equipeUpdate,
-          findUnique: vi.fn().mockResolvedValue({ id: 1 }),
-        },
-        equipePessoa: { upsert },
-      };
+    it('create recebe 403 e não grava quando paróquia está fora das regiões', async () => {
+      const repository = repositoryBase();
+      repository.findParoquiaNoEscopo.mockResolvedValue(null);
+      repository.findParoquiaPorId.mockResolvedValue({ id: 99 });
+      const { service } = criarService({ repository });
 
-      const modulo = criarService(prismaMock, {
-        findOne: vi.fn().mockResolvedValue({ id: 2 }),
-        validarPessoaDentroDoEscopoDeAtualizacao: vi
-          .fn()
-          .mockResolvedValue({ id: 2 }),
-      });
+      await expect(
+        service.create(
+          {
+            descricao: 'Equipe',
+            tipoEquipeId: 1,
+            pessoas: [],
+            paroquias: [99],
+          },
+          'usuario-cnc',
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
+    });
 
-      await modulo.update(
+    it('create recebe 404 quando a paróquia não existe', async () => {
+      const repository = repositoryBase();
+      repository.findParoquiaNoEscopo.mockResolvedValue(null);
+      repository.findParoquiaPorId.mockResolvedValue(null);
+      const { service } = criarService({ repository });
+
+      await expect(
+        service.create(
+          {
+            descricao: 'Equipe',
+            tipoEquipeId: 1,
+            pessoas: [],
+            paroquias: [999],
+          },
+          'usuario-cnc',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('create recebe 403 e não grava quando pessoa está fora do escopo (EQ-003)', async () => {
+      const repository = repositoryBase();
+      const pessoaService = pessoaServiceBase();
+      pessoaService.validarPessoaDentroDoEscopoDeAtualizacao.mockRejectedValue(
+        new ForbiddenException('fora do escopo'),
+      );
+      const { service } = criarService({ repository, pessoaService });
+
+      await expect(
+        service.create(
+          {
+            descricao: 'Equipe',
+            tipoEquipeId: 1,
+            pessoas: [{ id: 2 }],
+            paroquias: [10],
+          },
+          'usuario-cnc',
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('update valida a equipe atual, o payload e delega a escrita', async () => {
+      const { service, repository } = criarService();
+
+      await service.update(
         1,
         {
           descricao: 'Equipe editada',
           tipoEquipeId: 1,
           pessoas: [{ id: 2 }],
-        } as never,
+          paroquias: [10, 11],
+        },
         'usuario-editor',
       );
 
-      expect(equipeUpdate).toHaveBeenCalledWith({
-        where: { id: 1 },
-        data: expect.objectContaining({ atualizadoPorId: 'usuario-editor' }),
-      });
-      expect(upsert).toHaveBeenCalledWith(
+      expect(repository.findEquipeComParoquias).toHaveBeenCalledWith(1);
+      expect(repository.atualizarComVinculos).toHaveBeenCalledWith(
+        1,
         expect.objectContaining({
-          update: expect.objectContaining({
-            atualizadoPorId: 'usuario-editor',
-          }),
-        }),
-      );
-    });
-  });
-
-  describe('escopo das pessoas na gravação (EQ-003)', () => {
-    const criarService = (
-      prismaMock: unknown,
-      pessoaServiceMock: unknown,
-      role: UserRoleEnum,
-      userId: string,
-    ) => {
-      const ability = new CaslAbilityService();
-      ability.createForUser({
-        id: userId,
-        role,
-      } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
-      return new EquipeService(
-        prismaMock as never,
-        { findOne: vi.fn().mockResolvedValue({ id: 1 }) } as never,
-        pessoaServiceMock as never,
-        ability,
-      );
-    };
-
-    const prismaBase = () => ({
-      equipe: {
-        create: vi.fn().mockResolvedValue({ id: 1, descricao: 'Equipe' }),
-        update: vi.fn().mockResolvedValue({ id: 1 }),
-        findUnique: vi.fn().mockResolvedValue({ id: 1 }),
-      },
-      equipePessoa: { upsert: vi.fn().mockResolvedValue({ id: 1 }) },
-    });
-
-    it('SECRETARIA_CNC cria equipe com pessoas do próprio escopo', async () => {
-      const prismaMock = prismaBase();
-      const modulo = criarService(
-        prismaMock,
-        {
-          findOne: vi.fn().mockResolvedValue({ id: 2 }),
-          validarPessoaDentroDoEscopoDeAtualizacao: vi
-            .fn()
-            .mockResolvedValue({ id: 2 }),
-        },
-        UserRoleEnum.SECRETARIA_CNC,
-        'usuario-cnc',
-      );
-
-      await modulo.create(
-        {
-          descricao: 'Equipe',
-          tipoEquipeId: 1,
+          descricao: 'Equipe editada',
           pessoas: [{ id: 2 }],
-        } as never,
-        'usuario-cnc',
+          paroquias: [10, 11],
+        }),
+        'usuario-editor',
       );
-
-      expect(prismaMock.equipe.create).toHaveBeenCalled();
-      expect(prismaMock.equipePessoa.upsert).toHaveBeenCalled();
     });
 
-    it('SECRETARIA_CNC recebe 403 antes de gravar quando pessoa está fora do escopo', async () => {
-      const prismaMock = prismaBase();
-      const validar = vi.fn();
-      validar.mockImplementation((id: number) =>
-        id === 1
-          ? Promise.resolve({ id: 1 })
-          : Promise.reject(new ForbiddenException('fora do escopo')),
-      );
-      const modulo = criarService(
-        prismaMock,
-        {
-          findOne: vi.fn().mockResolvedValue({ id: 1 }),
-          validarPessoaDentroDoEscopoDeAtualizacao: validar,
-        },
-        UserRoleEnum.SECRETARIA_CNC,
-        'usuario-cnc',
-      );
+    it('update recebe 403 quando a equipe atual atende paróquias fora das regiões', async () => {
+      const repository = repositoryBase();
+      repository.findEquipeComParoquias.mockResolvedValue({
+        id: 1,
+        equipeParoquias: [{ paroquiaId: 99 }],
+      });
+      repository.findParoquiaNoEscopo.mockResolvedValue(null);
+      repository.findParoquiaPorId.mockResolvedValue({ id: 99 });
+      const { service } = criarService({ repository });
 
       await expect(
-        modulo.create(
+        service.update(
+          1,
           {
             descricao: 'Equipe',
             tipoEquipeId: 1,
-            pessoas: [{ id: 1 }, { id: 2 }],
-          } as never,
+            pessoas: [],
+            paroquias: [10],
+          },
           'usuario-cnc',
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(prismaMock.equipe.create).not.toHaveBeenCalled();
-      expect(prismaMock.equipePessoa.upsert).not.toHaveBeenCalled();
+      expect(repository.atualizarComVinculos).not.toHaveBeenCalled();
     });
 
-    it('pessoa inexistente recebe 404 e não grava vínculos', async () => {
-      const prismaMock = prismaBase();
-      const modulo = criarService(
-        prismaMock,
-        {
-          findOne: vi.fn().mockResolvedValue({ id: 1 }),
-          validarPessoaDentroDoEscopoDeAtualizacao: vi
-            .fn()
-            .mockRejectedValue(new NotFoundException('não encontrada')),
-        },
-        UserRoleEnum.SECRETARIA_CNC,
-        'usuario-cnc',
-      );
+    it('update recebe 404 quando a equipe não existe', async () => {
+      const repository = repositoryBase();
+      repository.findEquipeComParoquias.mockResolvedValue(null);
+      const { service } = criarService({ repository });
 
       await expect(
-        modulo.create(
+        service.update(
+          99,
           {
             descricao: 'Equipe',
             tipoEquipeId: 1,
-            pessoas: [{ id: 9 }],
-          } as never,
+            pessoas: [],
+            paroquias: [10],
+          },
           'usuario-cnc',
         ),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(prismaMock.equipe.create).not.toHaveBeenCalled();
-      expect(prismaMock.equipePessoa.upsert).not.toHaveBeenCalled();
+      expect(repository.atualizarComVinculos).not.toHaveBeenCalled();
     });
 
-    it('update também valida o escopo antes de gravar', async () => {
-      const prismaMock = prismaBase();
-      const modulo = criarService(
-        prismaMock,
+    it('update permite regularizar equipe legada sem paróquias', async () => {
+      const repository = repositoryBase();
+      repository.findEquipeComParoquias.mockResolvedValue({
+        id: 1,
+        equipeParoquias: [],
+      });
+      const { service } = criarService({ repository });
+
+      await service.update(
+        1,
         {
-          findOne: vi.fn().mockResolvedValue({ id: 2 }),
-          validarPessoaDentroDoEscopoDeAtualizacao: vi
-            .fn()
-            .mockRejectedValue(new ForbiddenException('fora do escopo')),
+          descricao: 'Equipe',
+          tipoEquipeId: 1,
+          pessoas: [],
+          paroquias: [10],
         },
-        UserRoleEnum.SECRETARIA_CNC,
         'usuario-cnc',
       );
 
+      expect(repository.atualizarComVinculos).toHaveBeenCalled();
+    });
+
+    it('update recebe 403 quando o payload traz paróquia fora das regiões', async () => {
+      const repository = repositoryBase();
+      repository.findParoquiaNoEscopo
+        .mockResolvedValueOnce({ id: 10 })
+        .mockResolvedValueOnce(null);
+      repository.findParoquiaPorId.mockResolvedValue({ id: 99 });
+      const { service } = criarService({ repository });
+
       await expect(
-        modulo.update(
+        service.update(
           1,
           {
-            descricao: 'Equipe editada',
+            descricao: 'Equipe',
             tipoEquipeId: 1,
-            pessoas: [{ id: 2 }],
-          } as never,
+            pessoas: [],
+            paroquias: [10, 99],
+          },
           'usuario-cnc',
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(prismaMock.equipe.update).not.toHaveBeenCalled();
-      expect(prismaMock.equipePessoa.upsert).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('remove (EQ-001)', () => {
-    const criarService = (
-      prismaMock: unknown,
-      role: UserRoleEnum,
-      userId: string,
-    ) => {
-      const ability = new CaslAbilityService();
-      ability.createForUser({
-        id: userId,
-        role,
-      } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
-      return new EquipeService(
-        prismaMock as never,
-        { findOne: vi.fn().mockResolvedValue({ id: 1 }) } as never,
-        {} as never,
-        ability,
-      );
-    };
-
-    it('SECRETARIA_CNC remove equipe e os vínculos equipePessoa', async () => {
-      const deleteMany = vi.fn().mockResolvedValue({ count: 2 });
-      const deleteEquipe = vi.fn().mockResolvedValue({ id: 1 });
-      const modulo = criarService(
-        { equipe: { delete: deleteEquipe }, equipePessoa: { deleteMany } },
-        UserRoleEnum.SECRETARIA_CNC,
-        'usuario-cnc',
-      );
-
-      await modulo.remove(1);
-
-      expect(deleteMany).toHaveBeenCalledWith({ where: { equipeId: 1 } });
-      expect(deleteEquipe).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(repository.atualizarComVinculos).not.toHaveBeenCalled();
     });
 
-    it('SECRETARIA_PAROQUIA recebe 403 sem escrever', async () => {
-      const deleteMany = vi.fn();
-      const deleteEquipe = vi.fn();
-      const modulo = criarService(
-        { equipe: { delete: deleteEquipe }, equipePessoa: { deleteMany } },
-        UserRoleEnum.SECRETARIA_PAROQUIA,
-        'usuario-secretaria',
-      );
+    it('remove valida o escopo da equipe e delega a remoção', async () => {
+      const { service, repository } = criarService();
 
-      await expect(modulo.remove(1)).rejects.toBeInstanceOf(ForbiddenException);
-      expect(deleteMany).not.toHaveBeenCalled();
-      expect(deleteEquipe).not.toHaveBeenCalled();
+      await service.remove(1);
+
+      expect(repository.findEquipeComParoquias).toHaveBeenCalledWith(1);
+      expect(repository.removeComVinculos).toHaveBeenCalledWith(1);
     });
 
-    it('equipe inexistente não é removida', async () => {
-      const deleteEquipe = vi
-        .fn()
-        .mockRejectedValue(new Error('equipe não encontrada'));
-      const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
-      const modulo = criarService(
-        {
-          equipe: { delete: deleteEquipe },
-          equipePessoa: { deleteMany },
-        },
-        UserRoleEnum.SECRETARIA_CNC,
-        'usuario-cnc',
-      );
+    it('remove recebe 403 quando a equipe atende paróquias fora das regiões', async () => {
+      const repository = repositoryBase();
+      repository.findEquipeComParoquias.mockResolvedValue({
+        id: 1,
+        equipeParoquias: [{ paroquiaId: 99 }],
+      });
+      repository.findParoquiaNoEscopo.mockResolvedValue(null);
+      repository.findParoquiaPorId.mockResolvedValue({ id: 99 });
+      const { service } = criarService({ repository });
 
-      await expect(modulo.remove(99)).rejects.toThrow('equipe não encontrada');
+      await expect(service.remove(1)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(repository.removeComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('remove recebe 404 quando a equipe não existe', async () => {
+      const repository = repositoryBase();
+      repository.findEquipeComParoquias.mockResolvedValue(null);
+      const { service } = criarService({ repository });
+
+      await expect(service.remove(99)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(repository.removeComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('SECRETARIA_PAROQUIA recebe 403 antes de validar ou gravar', async () => {
+      const { service, repository, pessoaService } = criarService({
+        role: UserRoleEnum.SECRETARIA_PAROQUIA,
+        userId: 'usuario-secretaria',
+      });
+
+      await expect(
+        service.create(
+          {
+            descricao: 'Equipe',
+            tipoEquipeId: 1,
+            pessoas: [{ id: 2 }],
+            paroquias: [10],
+          },
+          'usuario-secretaria',
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(repository.findParoquiaNoEscopo).not.toHaveBeenCalled();
+      expect(
+        pessoaService.validarPessoaDentroDoEscopoDeAtualizacao,
+      ).not.toHaveBeenCalled();
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('findAll serializa as equipes e suas paróquias', async () => {
+      const { service, repository } = criarService();
+      repository.findManyParaListagem.mockResolvedValue([equipeComVinculos]);
+
+      const result = await service.findAll();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].paroquias).toEqual([
+        { id: 10, descricao: 'Paróquia' },
+      ]);
+    });
+
+    it('findOne recebe 404 quando a equipe não existe', async () => {
+      const repository = repositoryBase();
+      repository.findDetalhadoPorId.mockResolvedValue(null);
+      const { service } = criarService({ repository });
+
+      await expect(service.findOne(99)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 });

@@ -1,12 +1,18 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { accessibleBy } from '@casl/prisma';
 import { CreateEquipeDto } from './dto/create-equipe.dto.js';
 import { UpdateEquipeDto } from './dto/update-equipe.dto.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
-import { PrismaService } from 'src/prisma.service.js';
 import { TipoEquipeService } from 'src/configuracoes/tipo-equipe/tipo-equipe.service.js';
 import { PessoaService } from 'src/pessoa/pessoa.service.js';
 import { Equipe, Pessoa } from 'neocatecumenal';
+import { EquipeRepository } from './equipe.repository.js';
 import {
   serializeEquipeResponse,
   serializeEquipeResponseList,
@@ -15,7 +21,7 @@ import {
 @Injectable()
 export class EquipeService extends BaseService {
   constructor(
-    private prisma: PrismaService,
+    private readonly equipeRepository: EquipeRepository,
     private readonly tipoEquipeService: TipoEquipeService,
     private readonly pessoaService: PessoaService,
     protected readonly abilityService: CaslAbilityService,
@@ -26,64 +32,41 @@ export class EquipeService extends BaseService {
   async create(createEquipeDto: CreateEquipeDto, userId?: string) {
     this.validateCreateAbility('equipe');
 
-    // Valida o escopo de todas as pessoas antes de criar a equipe ou gravar
-    // qualquer vínculo, evitando equipes com pessoas fora das paróquias/regiões
-    // do usuário (EQ-003).
+    // Toda validação de escopo ocorre antes de qualquer escrita: nenhuma equipe
+    // ou vínculo é gravado quando uma paróquia ou pessoa está fora do escopo.
+    await this.validarParoquiasNoEscopo(createEquipeDto.paroquias);
     await this.validarPessoasNoEscopo(createEquipeDto.pessoas);
 
     const tipoEquipe = await this.tipoEquipeService.findOne(
       createEquipeDto.tipoEquipeId,
     );
 
-    const result = await this.prisma.equipe.create({
-      data: {
+    const result = await this.equipeRepository.criarComVinculos(
+      {
         descricao: createEquipeDto.descricao,
         tipoEquipeId: tipoEquipe.id,
         observacao: createEquipeDto.observacao,
-        cadastradoPorId: userId ?? null,
-        atualizadoPorId: userId ?? null,
+        pessoas: createEquipeDto.pessoas,
+        paroquias: createEquipeDto.paroquias,
       },
-    });
-
-    await this.syncEquipePessoas(
-      result.id,
-      result.descricao,
-      createEquipeDto.pessoas,
       userId,
     );
 
-    return this.prisma.equipe.findUnique({
-      where: { id: result.id },
-      include: {
-        tipoEquipe: true,
-        equipePessoas: { include: { pessoa: true } },
-      },
-    });
+    return this.serializarEquipeComVinculos(result);
   }
 
   async findAll(): Promise<Equipe[]> {
     this.validateReadAbility('equipe');
-    const result = await this.prisma.equipe.findMany({
-      select: {
-        id: true,
-        descricao: true,
-        tipoEquipe: true,
-        observacao: true,
-        createdAt: true,
-      },
-    });
+    const result = await this.equipeRepository.findManyParaListagem();
     return serializeEquipeResponseList(result);
   }
 
   async findOne(id: number): Promise<Equipe> {
     this.validateReadAbility('equipe');
-    const result = await this.prisma.equipe.findFirstOrThrow({
-      where: { id },
-      include: {
-        tipoEquipe: true,
-        equipePessoas: { include: { pessoa: true } },
-      },
-    });
+    const result = await this.equipeRepository.findDetalhadoPorId(id);
+    if (!result) {
+      throw new NotFoundException('Equipe não encontrada');
+    }
 
     const pessoas: Pessoa[] = [];
 
@@ -99,34 +82,25 @@ export class EquipeService extends BaseService {
   async update(id: number, updateEquipeDto: UpdateEquipeDto, userId?: string) {
     this.validateUpdateAbility('equipe');
 
-    // Valida o escopo de todas as pessoas antes de atualizar a equipe ou gravar
-    // qualquer vínculo (EQ-003).
+    // A equipe existente precisa estar no escopo antes de qualquer alteração;
+    // em seguida validam-se as novas paróquias e pessoas do payload (EQ-003/EQ-004).
+    await this.validarEquipeNoEscopo(id);
+    await this.validarParoquiasNoEscopo(updateEquipeDto.paroquias);
     await this.validarPessoasNoEscopo(updateEquipeDto.pessoas);
 
-    await this.prisma.equipe.update({
-      where: { id },
-      data: {
+    const result = await this.equipeRepository.atualizarComVinculos(
+      id,
+      {
         descricao: updateEquipeDto.descricao,
         observacao: updateEquipeDto.observacao,
         tipoEquipeId: updateEquipeDto.tipoEquipeId,
-        ...(userId ? { atualizadoPorId: userId } : {}),
+        pessoas: updateEquipeDto.pessoas,
+        paroquias: updateEquipeDto.paroquias,
       },
-    });
-
-    await this.syncEquipePessoas(
-      id,
-      updateEquipeDto.descricao,
-      updateEquipeDto.pessoas,
       userId,
     );
 
-    return this.prisma.equipe.findUnique({
-      where: { id },
-      include: {
-        tipoEquipe: true,
-        equipePessoas: { include: { pessoa: true } },
-      },
-    });
+    return this.serializarEquipeComVinculos(result);
   }
 
   async remove(id: number) {
@@ -136,11 +110,13 @@ export class EquipeService extends BaseService {
       throw new BadRequestException('ID inválido');
     }
 
+    await this.validarEquipeNoEscopo(id);
+
     try {
       // Remove os vínculos antes da equipe (mesmo padrão do CarismaService);
-      // o `onDelete: Cascade` de equipePessoa também garante a remoção.
-      await this.prisma.equipePessoa.deleteMany({ where: { equipeId: id } });
-      const result = await this.prisma.equipe.delete({ where: { id } });
+      // o `onDelete: Cascade` de equipePessoa/equipeParoquia também garante a
+      // remoção.
+      const result = await this.equipeRepository.removeComVinculos(id);
 
       this.logger.log(`Equipe ID ${id} removida com sucesso`);
       return result;
@@ -154,7 +130,7 @@ export class EquipeService extends BaseService {
    * Garante que todas as pessoas do payload estão dentro do escopo de
    * atualização do usuário (paróquia para `SECRETARIA_PAROQUIA`, regiões para
    * `SECRETARIA_CNC`, irrestrito para `ADMIN`) antes de qualquer escrita.
-   * Pessoa inexistente responde 404 e pessoa fora do escopo 403.
+   * Pessoa inexistente responde 404 e pessoa fora do escopo 403 (EQ-003).
    */
   private async validarPessoasNoEscopo(pessoas: { id: number }[]) {
     for (const pessoa of pessoas) {
@@ -164,33 +140,71 @@ export class EquipeService extends BaseService {
     }
   }
 
-  private async syncEquipePessoas(
-    equipeId: number,
-    descricaoEquipe: string,
-    pessoas: { id: number }[],
-    userId?: string,
-  ) {
-    for (const pessoa of pessoas) {
-      await this.pessoaService.findOne(pessoa.id);
-      await this.prisma.equipePessoa.upsert({
-        where: {
-          equipeId_pessoaId: {
-            equipeId,
-            pessoaId: pessoa.id,
-          },
-        },
-        update: {
-          observacao: `Equipe/Pessoa de: ${descricaoEquipe}`,
-          ...(userId ? { atualizadoPorId: userId } : {}),
-        },
-        create: {
-          equipeId,
-          pessoaId: pessoa.id,
-          observacao: `Equipe/Pessoa de: ${descricaoEquipe}`,
-          cadastradoPorId: userId ?? null,
-          atualizadoPorId: userId ?? null,
-        },
-      });
+  /**
+   * Garante que todas as paróquias do payload estão dentro do escopo regional
+   * de leitura do usuário (regiões para `SECRETARIA_CNC`, irrestrito para
+   * `ADMIN`). Paróquia inexistente responde 404 e fora do escopo 403 (EQ-004).
+   */
+  private async validarParoquiasNoEscopo(paroquias: number[]) {
+    for (const paroquiaId of paroquias) {
+      await this.validarParoquiaNoEscopo(
+        paroquiaId,
+        'Você não tem permissão para vincular paróquias fora das suas regiões.',
+      );
     }
+  }
+
+  /**
+   * Garante que a equipe existe e que todas as paróquias que ela atende já
+   * estão nas regiões do usuário antes de editar/excluir (EQ-004). Equipes
+   * legadas sem vínculos passam na verificação e são regularizadas na edição.
+   */
+  private async validarEquipeNoEscopo(id: number) {
+    const equipe = await this.equipeRepository.findEquipeComParoquias(id);
+    if (!equipe) {
+      throw new NotFoundException('Equipe não encontrada');
+    }
+
+    for (const vinculo of equipe.equipeParoquias) {
+      await this.validarParoquiaNoEscopo(
+        vinculo.paroquiaId,
+        'Você não tem permissão para gerenciar equipe fora das suas regiões.',
+      );
+    }
+
+    return equipe;
+  }
+
+  private async validarParoquiaNoEscopo(
+    paroquiaId: number,
+    mensagemForaDoEscopo: string,
+  ) {
+    const escopo = accessibleBy(this.abilityService.ability, 'read').paroquia;
+
+    const paroquiaNoEscopo = await this.equipeRepository.findParoquiaNoEscopo(
+      paroquiaId,
+      escopo,
+    );
+    if (paroquiaNoEscopo) {
+      return;
+    }
+
+    // Distingue 404 (inexistente) de 403 (existente fora do escopo).
+    const paroquia = await this.equipeRepository.findParoquiaPorId(paroquiaId);
+    if (!paroquia) {
+      throw new NotFoundException('Paróquia não encontrada');
+    }
+
+    throw new ForbiddenException(mensagemForaDoEscopo);
+  }
+
+  private serializarEquipeComVinculos(
+    equipe: Awaited<ReturnType<EquipeRepository['criarComVinculos']>>,
+  ): Equipe {
+    // O vínculo carrega o registro local de `pessoa` (mesmo formato usado na
+    // listagem); o detalhe (`findOne`) enriquece com os dados do São Pedro.
+    const pessoas = (equipe.equipePessoas?.map((vinculo) => vinculo.pessoa) ??
+      []) as unknown as Pessoa[];
+    return serializeEquipeResponse(equipe, pessoas);
   }
 }

@@ -56,3 +56,19 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 **Restrições:**
 - Nenhum vínculo `equipePessoa` é gravado se alguma pessoa do payload estiver fora do escopo.
 - `DELETE /equipe/:id` remove a equipe e seus vínculos (`equipePessoa`).
+
+### EQ-004 - Paróquias atendidas pela equipe
+
+**Descrição:** Toda equipe de catequista deve informar quais paróquias atende. Uma equipe pode atender uma ou mais paróquias e uma paróquia pode ser atendida por várias equipes, por meio da tabela de vínculo `equipeParoquia`.
+**Regra:**
+- `POST /equipe` e `PATCH /equipe` exigem `paroquias` com ao menos uma paróquia. Campo ausente, array vazio, id inválido ou paróquia repetida → 400.
+- No `PATCH`, `paroquias` representa o conjunto completo: vínculos de paróquias ausentes são removidos, vínculos novos são criados e os mantidos preservam autoria e `createdAt`.
+- Cada paróquia do payload precisa existir (404) e pertencer a um setor de região vinculada ao usuário (403). `ADMIN` é irrestrito quanto à região, mantida a validação de existência.
+- Editar e excluir exigem que todas as paróquias atuais da equipe estejam nas regiões do usuário: equipe fora do escopo → 403; equipe inexistente → 404. `ADMIN` é irrestrito.
+- As respostas de `POST`, `PATCH`, `GET /equipe` e `GET /equipe/:id` incluem `paroquias`.
+
+**Restrições:**
+- O caminho de escopo regional é `paroquia → setor → região` (`paroquia.setor.regiao.usuarioRegioes`); a diocese não define escopo territorial.
+- Nenhum vínculo é gravado quando qualquer paróquia ou pessoa do payload falhar na validação.
+- A criação/edição da equipe, dos vínculos de pessoas e dos vínculos de paróquias é atômica (transação).
+- Equipes legadas sem paróquias não recebem backfill: permanecem sem vínculo até a primeira edição.
