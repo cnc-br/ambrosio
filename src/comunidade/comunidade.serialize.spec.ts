@@ -82,7 +82,7 @@ describe('serializeComunidadeResponse - carismas', () => {
       nome: 'João',
       casal: false,
     });
-    expect(res.pessoas[0].conjugue).toBeUndefined();
+    expect(res.pessoas[0].conjuge).toBeUndefined();
 
     const coRes = result.carismas.find((c) => c.id === 11);
     expect(coRes).toMatchObject({ id: 11, descricao: 'Co-Responsável', tipo: 'VINCULADO' });
@@ -95,7 +95,7 @@ describe('serializeComunidadeResponse - carismas', () => {
     });
   });
 
-  it('marca casal e preenche conjugue quando a pessoa tem cônjuge e o carisma anda em casal', () => {
+  it('marca casal e preenche conjuge quando a pessoa tem cônjuge e o carisma anda em casal', () => {
     const coResponsavel = {
       id: 11,
       descricao: 'Co-Responsável',
@@ -104,7 +104,7 @@ describe('serializeComunidadeResponse - carismas', () => {
     };
 
     // Maria é a mulher do casal (id 3); seu marido é o Pedro (id 4).
-    // Regra: o marido vira a pessoa principal e a mulher entra em `conjugue`.
+    // Regra: o marido vira a pessoa principal e a mulher entra em `conjuge`.
     const maria = {
       id: 3,
       externalId: 'uuid-maria',
@@ -130,7 +130,7 @@ describe('serializeComunidadeResponse - carismas', () => {
       nome: 'Pedro',
       casal: true,
     });
-    expect(coRes.pessoas[0].conjugue).toEqual({
+    expect(coRes.pessoas[0].conjuge).toEqual({
       id: 3,
       externalId: 'uuid-maria',
       nome: 'Maria',
@@ -180,7 +180,7 @@ describe('serializeComunidadeResponse - carismas', () => {
       nome: 'João',
       casal: true,
     });
-    expect(cat.pessoas[0].conjugue).toEqual({
+    expect(cat.pessoas[0].conjuge).toEqual({
       id: 3,
       externalId: 'uuid-maria',
       nome: 'Maria',
@@ -214,7 +214,7 @@ describe('serializeComunidadeResponse - carismas', () => {
 
     const sal = result.carismas.find((c) => c.id === 12);
     expect(sal.pessoas[0].casal).toBe(false);
-    expect(sal.pessoas[0].conjugue).toBeUndefined();
+    expect(sal.pessoas[0].conjuge).toBeUndefined();
   });
 
   it('ignora vínculos encerrados (dataSaida preenchida) ao agregar carismas', () => {

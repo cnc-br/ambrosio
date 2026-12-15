@@ -8,7 +8,7 @@ export type PessoaListagemResponse = Pessoa & { origem: 'PESSOA' };
 export function serializePessoaResponse(
   pessoa: any,
   external: Pessoa,
-  conjugue?: any,
+  conjuge?: any,
   contatos?: PessoaContato[],
 ): PessoaListagemResponse {
   const comunidade = pessoa.comunidadePessoas?.[0] || null;
@@ -24,7 +24,7 @@ export function serializePessoaResponse(
     nacionalidade: external.nacionalidade,
     estadoCivil: ESTADO_CIVIL_MAP[external.estadoCivil],
     dataNascimento: external.dataNascimento,
-    conjugue,
+    conjuge,
     contatos,
     comunidade: handleComunidade(comunidade),
     foto: external.foto,
@@ -41,14 +41,14 @@ export function serializePessoaResponse(
 export function serializePessoasListResponse(
   pessoas: any[],
   externals: Pessoa[],
-  conjugues?: any[],
+  conjuges?: any[],
 ): PessoaListagemResponse[] {
   return pessoas
     .map((pessoa, index) => {
       const external = externals.find(
         (ext) => ext.externalId === pessoa.externalId,
       );
-      const conjugue = conjugues?.[index];
+      const conjuge = conjuges?.[index];
 
       if (!external) {
         // Log ou tratamento quando não encontrar dados externos
@@ -58,7 +58,7 @@ export function serializePessoasListResponse(
         return null;
       }
 
-      return serializePessoaResponse(pessoa, external, conjugue);
+      return serializePessoaResponse(pessoa, external, conjuge);
     })
     .filter(Boolean); // Remove os nulls do array
 }

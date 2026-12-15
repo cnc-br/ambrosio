@@ -5,7 +5,7 @@ import { SEXO_ENUM } from 'src/commons/enums/enums.js';
 import { LIMIT_DEFAULT, PAGE_DEFAULT, UNIQUE_CONSTRAINT_FAILED } from 'src/commons/constants/constants.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import { accessibleBy } from '@casl/prisma';
-import { Pessoa, PessoaConjugue, PessoaContato } from 'neocatecumenal';
+import { Pessoa, PessoaConjuge, PessoaContato } from 'neocatecumenal';
 import { Prisma, situacaoReligiosa } from 'src/prisma/generated-client.js';
 import { SituacaoReligiosaService } from 'src/configuracoes/situacao-religiosa/situacao-religiosa.service.js';
 import { ComunidadeService } from 'src/comunidade/comunidade.service.js';
@@ -421,12 +421,12 @@ export class PessoaService extends BaseService {
       await this.saoPedroPessoaService.findExternalPessoaByUuid(
         pessoa.externalId,
       );
-    const conjugue = await this.getConjugue(
+    const conjuge = await this.getConjuge(
       pessoa.id,
       externalPessoa.sexo === 'M' ? SEXO_ENUM.MASCULINO : SEXO_ENUM.FEMININO,
     );
     const contatos = await this.fetchExternalContatos(pessoa.externalId);
-    return serializePessoaResponse(pessoa, externalPessoa, conjugue, contatos);
+    return serializePessoaResponse(pessoa, externalPessoa, conjuge, contatos);
   }
 
   async update(
@@ -511,10 +511,10 @@ export class PessoaService extends BaseService {
     }
   }
 
-  private async getConjugue(
+  private async getConjuge(
     pessoaId: number,
     sexoPessoa: SEXO_ENUM,
-  ): Promise<PessoaConjugue> {
+  ): Promise<PessoaConjuge> {
     const where =
       sexoPessoa === SEXO_ENUM.MASCULINO
         ? { pessoaMaridoId: pessoaId }
@@ -524,24 +524,24 @@ export class PessoaService extends BaseService {
 
     if (!casal) {
       this.logger.warn(
-        `Pessoa com ID ${pessoaId} está com estado civil casado, mas não possui conjugue cadastrado.`,
+        `Pessoa com ID ${pessoaId} está com estado civil casado, mas não possui conjuge cadastrado.`,
       );
       return null;
     }
 
-    const conjugue = await this.pessoaRepository.findBasicoPorIdOrThrow(
+    const conjuge = await this.pessoaRepository.findBasicoPorIdOrThrow(
       sexoPessoa === SEXO_ENUM.MASCULINO
         ? casal.pessoaMulherId
         : casal.pessoaMaridoId,
     );
-    const externalConjugue =
+    const externalConjuge =
       await this.saoPedroPessoaService.findExternalPessoaByUuid(
-        conjugue.externalId,
+        conjuge.externalId,
       );
     return {
-      id: conjugue.id,
-      nome: externalConjugue.nome,
-      externalId: externalConjugue.externalId,
+      id: conjuge.id,
+      nome: externalConjuge.nome,
+      externalId: externalConjuge.externalId,
     };
   }
 

@@ -203,10 +203,10 @@ export class ComunidadeService extends BaseService {
       if (!pessoa) continue;
       if (pessoa.externalId) externalIds.add(pessoa.externalId);
 
-      const conjugueComoMarido = pessoa.casamentosComoMarido?.[0]?.mulher;
-      const conjugueComoMulher = pessoa.casamentosComoMulher?.[0]?.marido;
-      const conjugue = conjugueComoMarido ?? conjugueComoMulher;
-      if (conjugue?.externalId) externalIds.add(conjugue.externalId);
+      const conjugeComoMarido = pessoa.casamentosComoMarido?.[0]?.mulher;
+      const conjugeComoMulher = pessoa.casamentosComoMulher?.[0]?.marido;
+      const conjuge = conjugeComoMarido ?? conjugeComoMulher;
+      if (conjuge?.externalId) externalIds.add(conjuge.externalId);
     }
 
     const mapa: MapaPessoasExternas = new Map();

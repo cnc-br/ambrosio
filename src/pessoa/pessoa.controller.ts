@@ -116,7 +116,7 @@ export class PessoaController {
         summary: 'Casal padrão',
         value: {
           pessoaId: 1,
-          conjugueId: 2,
+          conjugeId: 2,
         },
       },
     },
@@ -207,7 +207,7 @@ export class PessoaController {
     }
   }
 
-  @Get('/conjugue')
+  @Get('/conjuge')
   @ApiOkResponse({ description: 'Lista todas as pessoas casadas por sexo' })
   @ApiBadRequestResponse({
     description: 'Parâmetros inválidos. Use `sexo` M ou F',
@@ -216,7 +216,7 @@ export class PessoaController {
     description: 'Usuário sem permissão de leitura de pessoa.',
   })
   @ApiNotFoundResponse({ description: 'Pessoa não encontrada.' })
-  findAllConjugue(@Query() query: SexoQueryParamDto) {
+  findAllConjuge(@Query() query: SexoQueryParamDto) {
     return this.casalService.findAllBySexoEstadoCivilCasado(
       query.sexo.toUpperCase(),
     );

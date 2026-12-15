@@ -7,5 +7,5 @@ export class CreateCasalDto {
 
   @IsPositive()
   @IsNumber()
-  conjugueId: number;
+  conjugeId: number;
 }

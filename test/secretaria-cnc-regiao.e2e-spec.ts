@@ -466,7 +466,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/pessoa/casal')
       .set('Authorization', `Bearer ${tokenCnc}`)
-      .send({ pessoaId: pessoaCasal1.id, conjugueId: pessoaCasal2.id });
+      .send({ pessoaId: pessoaCasal1.id, conjugeId: pessoaCasal2.id });
 
     expect(response.status).toBe(201);
     expect(response.body.data).toHaveProperty('pessoaMaridoId');
@@ -479,7 +479,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .set('Authorization', `Bearer ${tokenCnc}`)
       .send({
         pessoaId: pessoaCasalOutraComunidade1.id,
-        conjugueId: pessoaCasalOutraComunidade2.id,
+        conjugeId: pessoaCasalOutraComunidade2.id,
       });
 
     expect(response.status).toBe(400);
@@ -490,7 +490,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/pessoa/casal')
       .set('Authorization', `Bearer ${tokenCnc}`)
-      .send({ pessoaId: pessoaPropria.id, conjugueId: pessoaOutra.id });
+      .send({ pessoaId: pessoaPropria.id, conjugeId: pessoaOutra.id });
 
     expect(response.status).toBe(403);
     expect(response.body.error).toBe('Forbidden');

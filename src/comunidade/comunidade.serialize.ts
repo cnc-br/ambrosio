@@ -14,7 +14,7 @@ export type MapaPessoasExternas = Map<string, PessoaExternaResolvida>;
  * Quando `comunidade.comunidadePessoas` está presente (preenchido pelo include
  * do `findOne`), monta também o atributo `carismas`, agregando as pessoas da
  * comunidade por carisma e usando `mapaPessoasExternas` (externalId → dados
- * externos) para resolver `nome`/`conjugue`.
+ * externos) para resolver `nome`/`conjuge`.
  */
 export default function serializeComunidadeResponse(
   comunidade: any,
@@ -72,7 +72,7 @@ export default function serializeComunidadeResponse(
  * (`comunidade.comunidadePessoas`). Sem pessoas com carisma, retorna `[]`.
  *
  * Para carismas que andam em casal (`casalAndaJunto: true`), gera um único
- * item por casal: o **marido** como pessoa e a **mulher** em `conjugue`
+ * item por casal: o **marido** como pessoa e a **mulher** em `conjuge`
  * (mesmo quando só um dos dois possui o carisma).
  */
 function serializeCarismas(
@@ -130,7 +130,7 @@ function serializeCarismas(
 /**
  * Monta o item de `pessoas` para uma pessoa que possui o carisma.
  * Em carismas de casal, o marido vira a pessoa principal e a mulher o
- * `conjugue`, deduplicando o casal. Retorna `null` quando o casal já foi
+ * `conjuge`, deduplicando o casal. Retorna `null` quando o casal já foi
  * incluído por outro parceiro.
  */
 function montarPessoaDoCarisma(
@@ -156,7 +156,7 @@ function montarPessoaDoCarisma(
         externalId: casal.marido.externalId,
         nome: nomeDe(casal.marido),
         casal: true,
-        conjugue: {
+        conjuge: {
           id: casal.mulher.id,
           externalId: casal.mulher.externalId,
           nome: nomeDe(casal.mulher),
