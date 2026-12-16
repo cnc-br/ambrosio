@@ -17,7 +17,7 @@ Ao consultar uma comunidade individual, o sistema DEVE retornar um atributo `car
 #### Scenario: Carisma andado em casal retorna o cônjuge
 - **WHEN** uma pessoa vinculada à comunidade possui um carisma que anda em casal (`casalAndaJunto: true`) e possui cônjuge em `pessoaCasal`
 - **THEN** o item em `pessoas` DEVE ser sempre o **marido**, com `casal` igual a `true`
-- **AND** DEVE incluir `conjugue` com `id`, `externalId` e `nome` da **mulher**
+- **AND** DEVE incluir `conjuge` com `id`, `externalId` e `nome` da **mulher**
 - **AND** quando marido e mulher possuem o mesmo carisma, DEVE existir apenas um item para o casal
 
 #### Scenario: Comunidade sem pessoas com carisma

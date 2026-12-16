@@ -15,14 +15,14 @@ interface ComunidadeCarisma {
     externalId: string;  // pessoa.externalId
     nome: string;        // do schema saopedro (externo)
     casal: boolean;
-    conjugue?: { id: number; nome: string; externalId: string; };
+    conjuge?: { id: number; nome: string; externalId: string; };
   }];
 }
 ```
 
 Pontos do modelo de dados relevantes (`prisma/schema.prisma`):
 - `comunidade.comunidadePessoas → comunidadePessoa.pessoa → pessoa.pessoaCarismas → pessoaCarisma.carisma`.
-- A tabela local `pessoa` **não** guarda `nome`; ela guarda apenas `externalId`. O `nome` e o `nome` do cônjuge vêm da API externa São Pedro (`schema saopedro`), conforme o padrão já usado em `PessoaService.getConjugue` e na serialização (`pessoa.serializer.ts` linha 31 e `pessoa.service.ts:254-262`).
+- A tabela local `pessoa` **não** guarda `nome`; ela guarda apenas `externalId`. O `nome` e o `nome` do cônjuge vêm da API externa São Pedro (`schema saopedro`), conforme o padrão já usado em `PessoaService.getconjuge` e na serialização (`pessoa.serializer.ts` linha 31 e `pessoa.service.ts:254-262`).
 - `pessoaCasal` é uma relação local com `marido`/`mulher`; para saber se a pessoa tem cônjuge e obter o `nome`/`externalId` dele é preciso consultar a tabela externa via `externalId`.
 - O carisma tem `casalAndaJunto` (ex.: Responsável, Co-Responsável, Catequistas) — quando `true`, a pessoa entra com `casal: true` e o cônjuge é resolvido.
 
@@ -56,26 +56,26 @@ comunidadePessoas: {
 ```
 _Rationale_: é a via direta entre comunidade e os carismas das pessoas. Alternativa: consultar `pessoaCarisma` com `where: { pessoa: { comunidadePessoas: { some: { comunidadeId } } } }` — mais uma query; o include mantém tudo em uma única consulta pelo aninhamento.
 
-**D2 — Resolver `nome`/`conjugue` via `SaoPedroPessoaService` por pessoa/cônjuge, seguindo o padrão de `PessoaService`.**
+**D2 — Resolver `nome`/`conjuge` via `SaoPedroPessoaService` por pessoa/cônjuge, seguindo o padrão de `PessoaService`.**
 Como `nome` e o nome do cônjuge vivem na API externa, o `carismas` de cada pessoa precisa dos `externalId`s (locais) e de uma chamada externa para obter os nomes. Recomenda-se:
   1. Com o retorno do include, montar a lista de `pessoa.externalId` e a lista de `externalId` dos cônjuges.
   2. Buscar os dados externos (idealmente em lote via `findAllPessoas`/método de lookup por UUID, se disponível) e montar um mapa `externalId → { nome, externalId }`.
-  3. Para cada carisma, agregar suas pessoas e preencher `nome`, `casal` e `conjugue`.
+  3. Para cada carisma, agregar suas pessoas e preencher `nome`, `casal` e `conjuge`.
 
-_Rationale_: segue o padrão consolidado em `PessoaService.getConjugue` (linhas 224-263). Alternativa rejeitada: resolver nome via `PessoaService.findOne` por pessoa — N+1 para cada pessoa/cônjuge.
+_Rationale_: segue o padrão consolidado em `PessoaService.getconjuge` (linhas 224-263). Alternativa rejeitada: resolver nome via `PessoaService.findOne` por pessoa — N+1 para cada pessoa/cônjuge.
 
-**D3 — Determinar `casal` e `conjugue` a partir de `pessoaCasal` + `carisma.casalAndaJunto`.**
-- Para carismas que andam em casal (`casalAndaJunto: true`), gera **um item por casal**: o **marido** como pessoa principal e a **mulher** em `conjugue` — mesmo quando só um dos dois possui o carisma.
+**D3 — Determinar `casal` e `conjuge` a partir de `pessoaCasal` + `carisma.casalAndaJunto`.**
+- Para carismas que andam em casal (`casalAndaJunto: true`), gera **um item por casal**: o **marido** como pessoa principal e a **mulher** em `conjuge` — mesmo quando só um dos dois possui o carisma.
 - `casal: true` sempre que o casal é resolvido; o item nunca fica com a mulher como principal.
 - O `id`/`externalId` do marido e da mulher vêm do `pessoaCasal` (a pessoa pode estar como marido ou como mulher); os nomes vêm da API externa.
-- Carismas que **não** andam em casal (`casalAndaJunto: false`) continuam como itens individuais, com `casal: false` e sem `conjugue`.
+- Carismas que **não** andam em casal (`casalAndaJunto: false`) continuam como itens individuais, com `casal: false` e sem `conjuge`.
 
 **D4 — Agrupar pessoas por carisma no serializer.**
 No `comunidade.serialize.ts`, adicionar a montagem de `carismas`: um array como `carisma.id`/`descricao`/`tipo` como chave, e `pessoas` = as pessoas da comunidade que possuem aquele `pessoaCarisma`. Caso a comunidade não tenha pessoas com carisma, retornar `[]` (o tipo já é opcional, mas o spec exige array vazio).
 
 ## Risks / Trade-offs
 
-- **Dependência da API externa São Pedro para `nome`/`conjugue`**: se a API externa estiver indisponível ou faltar algum registro, a serialização de `carismas` pode falhar ou devolver nomes ausentes → seg** Mitigation**: tratar falha externa de forma resiliente (logar e seguir sem o `nome`/`conjugue` quando o registro externo não for encontrado), similar ao `fetchExternalContatos` que faz catch e devolve `[]`.
+- **Dependência da API externa São Pedro para `nome`/`conjuge`**: se a API externa estiver indisponível ou faltar algum registro, a serialização de `carismas` pode falhar ou devolver nomes ausentes → seg** Mitigation**: tratar falha externa de forma resiliente (logar e seguir sem o `nome`/`conjuge` quando o registro externo não for encontrado), similar ao `fetchExternalContatos` que faz catch e devolve `[]`.
 - **Volume de chamadas externas**: buscar nome de cada pessoa/cônjuge individualmente gera N+1 → **Mitigation**: colher `externalId`s primeiro e buscar em lote/mapa.
 - **Desempenho da query aninhada**: comunidades grandes com muitas pessoas podem inflar o payload → pouco impacto para o caso de `findOne` de uma comunidade; aceito.
 
@@ -83,4 +83,4 @@ No `comunidade.serialize.ts`, adicionar a montagem de `carismas`: um array como 
 
 - A API externa define hoje um método de lookup em lote por lista de UUIDs? Em caso negativo, o plano de tasks deve considerar resolver os nomes pessoa a pessoa (degrada performance) ou restringir o lote. A ser confirmado durante a implementação sem alterar o contrato de saída.
 
-**Resolvida (usuário)**: o `nome` de cada pessoa e do cônjuge será resolvido pela API externa São Pedro via `externalId`, seguindo o padrão de `PessoaService.getConjugue`/`findExternalPessoaByUuid`. Não há caminho local para `nome` na tabela `pessoa` do schema ambrosio. A otimização em lote fica como detalhe de implementação (preferível buscar todos os `externalId`, inclusive dos cônjuges, de uma vez sempre que a API externa permitir).
+**Resolvida (usuário)**: o `nome` de cada pessoa e do cônjuge será resolvido pela API externa São Pedro via `externalId`, seguindo o padrão de `PessoaService.getconjuge`/`findExternalPessoaByUuid`. Não há caminho local para `nome` na tabela `pessoa` do schema ambrosio. A otimização em lote fica como detalhe de implementação (preferível buscar todos os `externalId`, inclusive dos cônjuges, de uma vez sempre que a API externa permitir).

@@ -6,7 +6,7 @@ Ver `proposal.md` para a motivação. O `SECRETARIA_CNC` já tem `read` e `updat
 
 A relação de uma pessoa com a paróquia é `pessoa.comunidadePessoas[] → comunidadePessoa.comunidade → comunidade.paroquia → paroquia.usuarioParoquias[]`. A pessoa não tem `paroquiaId` direto.
 
-`CasalService` e `ContatoService` também usam `validateCreateAbility`/`validateUpdateAbility('pessoa')` com string, e hoje não consultam o escopo. O `GET /pessoa/conjugue` não chama `validateReadAbility` e não filtra por paróquia. O `PessoaModule` já concentra `PessoaService`, `CasalService` e `ContatoService`, permitindo reutilizar a validação de escopo sem criar um novo módulo.
+`CasalService` e `ContatoService` também usam `validateCreateAbility`/`validateUpdateAbility('pessoa')` com string, e hoje não consultam o escopo. O `GET /pessoa/conjuge` não chama `validateReadAbility` e não filtra por paróquia. O `PessoaModule` já concentra `PessoaService`, `CasalService` e `ContatoService`, permitindo reutilizar a validação de escopo sem criar um novo módulo.
 
 ## Goals / Non-Goals
 
@@ -14,7 +14,7 @@ A relação de uma pessoa com a paróquia é `pessoa.comunidadePessoas[] → com
 
 - Restringir a atualização de `pessoa` para `SECRETARIA_CNC` ao escopo de paróquias do usuário.
 - Manter a leitura de `pessoa` irrestrita para `SECRETARIA_CNC` em `GET /pessoa` e `GET /pessoa/:id`.
-- Restringir a criação de casal (`POST /pessoa/casal`) e a leitura de cônjuges (`GET /pessoa/conjugue`) ao mesmo escopo.
+- Restringir a criação de casal (`POST /pessoa/casal`) e a leitura de cônjuges (`GET /pessoa/conjuge`) ao mesmo escopo.
 - Restringir a criação e atualização de contatos (`POST /pessoa/:id/contato` e `PATCH /pessoa/:id/contato/:contatoId`) ao mesmo escopo.
 - Manter `ADMIN` sem restrição e `create` de pessoa inalterado.
 - Distinguir 404 (pessoa inexistente) de 403 (pessoa existente fora do escopo).
@@ -85,8 +85,8 @@ if (!pessoaNoEscopo) {
 
 `PessoaService.validarPessoaDentroDoEscopoDeAtualizacao(id)` é o ponto único de validação de escopo de pessoa. `CasalService` e `ContatoService` passam a injetar `PessoaService` e chamar esse método:
 
-- `CasalService.createCasal`: valida `pessoaId` e `conjugueId` antes de qualquer escrita; se qualquer um estiver fora do escopo, retorna 403.
-- `CasalService.findAllBySexoEstadoCivilCasado`: chama `validateReadAbility('pessoa')` e filtra o `findMany` de `pessoa` com `comunidadePessoas: { some: { dataSaida: null, comunidade: { is: { paroquia: { is: { usuarioParoquias: { some: { userId } } } } } } } }` (apenas vínculos ativos; sem o fallback `none` de pessoa sem vínculo), restringindo o `GET /pessoa/conjugue` às paróquias do usuário. Para `ADMIN`, a condição é `{}`.
+- `CasalService.createCasal`: valida `pessoaId` e `conjugeId` antes de qualquer escrita; se qualquer um estiver fora do escopo, retorna 403.
+- `CasalService.findAllBySexoEstadoCivilCasado`: chama `validateReadAbility('pessoa')` e filtra o `findMany` de `pessoa` com `comunidadePessoas: { some: { dataSaida: null, comunidade: { is: { paroquia: { is: { usuarioParoquias: { some: { userId } } } } } } } }` (apenas vínculos ativos; sem o fallback `none` de pessoa sem vínculo), restringindo o `GET /pessoa/conjuge` às paróquias do usuário. Para `ADMIN`, a condição é `{}`.
 - `ContatoService.create`: valida `pessoaId` antes de chamar a São Pedro.
 - `ContatoService.update`: valida `pessoaId` antes de chamar a São Pedro.
 
@@ -110,7 +110,7 @@ A validação antes do `findOne` garante que uma pessoa fora do escopo não disp
 - **Condição `OR` no CASL** → se a versão do `@casl/prisma` mudar, o mapeamento de `OR`/`none`/`some` pode ser afetado; os testes de `accessibleBy` e do serviço cobrem o comportamento.
 - **`update` com múltiplos vínculos** → basta um vínculo ativo em paróquia do usuário; a pessoa com vínculos em paróquias próprias e de terceiros é editável, conforme o spec.
 - **`CasalService` depende de `PessoaService`** → o módulo `PessoaModule` já concentra os dois serviços e não há ciclo; se a injeção mudar, a validação de escopo pode ser extraída para um serviço compartilhado.
-- **`GET /pessoa/conjugue` reutiliza o escopo de `update`** → a leitura de cônjuges usa o mesmo critério de escrita, não o `read`; se a leitura de `pessoa` mudar, o `conjugue` não deve acompanhar automaticamente.
+- **`GET /pessoa/conjuge` reutiliza o escopo de `update`** → a leitura de cônjuges usa o mesmo critério de escrita, não o `read`; se a leitura de `pessoa` mudar, o `conjuge` não deve acompanhar automaticamente.
 - **`POST /pessoa/casal` com duas pessoas** → a validação de ambas as pessoas antes da escrita evita que o casal seja criado com uma pessoa fora do escopo e que a rotina de união de comunidade propague a pessoa para outra paróquia.
 
 ## Migration Plan
