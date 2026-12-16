@@ -186,7 +186,7 @@ async function main() {
 
     for (const descricao of etapas) {
       await prisma.etapa.create({
-        data: { descricao },
+        data: { descricao, parteEtapa: 'PRE_CATECUMENATO' },
       });
     }
 

@@ -26,7 +26,8 @@ Precisamos ter uma visão a quantidade de pessoas, irmãos, paroquias, etc
 [Pendente de explicação do usuario humano]
 
 ## 8. Integrações externas
-[Pendente de explicação do usuario humano]
+Por enquanto, somente dados de pessoas (nome, cpf, contato, estado civil, etc) ficam em uma API externa que chama "São Pedro". 
+São Pedro é responsavel por guardar dados de todas as pessoas que estao envolvidos com o Caminho Neocatecumenal. A API é separa pois la iremos tratar com mais cuidado e segurança os dados de pessoas obedecendo a lei LGPD do Brasil. Sem falar que outros sistemas podem usar a API de pessoas (São Pedro) para buscar ou organizar pessoas. Exemplo de outros sistemas: Sistema de Convivencia, Sistema de Vendas de Livros do Caminho Neocatecumenal, etc.
 
 ## 9. Fluxos principais
 [Pendente de explicação do usuario humano]

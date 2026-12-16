@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EtapaComunidadeService } from './etapa-comunidade.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
-import { UserRoleEnum } from 'neocatecumenal';
+import { ParteEtapaEnum, UserRoleEnum } from 'neocatecumenal';
 import { PrismaService } from 'src/prisma.service.js';
 import { ComunidadeService } from '../comunidade.service.js';
 import { ParoquiaService } from 'src/paroquia/paroquia.service.js';
@@ -104,6 +104,31 @@ describe('EtapaService', () => {
         { etapaAtualId: 2 },
         'usuario-autor',
       );
+    });
+
+    it('findAll serializa parteEtapa do Prisma como ParteEtapaEnum', async () => {
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          id: 1,
+          comunidadeId: 4,
+          etapaId: 2,
+          etapa: {
+            id: 2,
+            descricao: 'Shemá',
+            parteEtapa: 'CATECUMENATO',
+          },
+        },
+      ]);
+      const modulo = criarService({ comunidadeEtapa: { findMany } }, {});
+
+      const resultado = await modulo.findAll(4);
+
+      expect(findMany).toHaveBeenCalledWith({
+        where: { comunidadeId: 4 },
+        include: { etapa: true },
+        orderBy: { etapaId: 'asc' },
+      });
+      expect(resultado[0].etapa.parteEtapa).toBe(ParteEtapaEnum.CATECUMENATO);
     });
 
     it('update grava atualizadoPorId em comunidadeEtapa', async () => {

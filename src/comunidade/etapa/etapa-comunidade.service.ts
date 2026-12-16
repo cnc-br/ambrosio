@@ -5,7 +5,25 @@ import { BaseService } from 'src/commons/base.service.js';
 import { PrismaService } from 'src/prisma.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import { ComunidadeService } from '../comunidade.service.js';
-import { ComunidadeEtapa } from 'neocatecumenal';
+import { ComunidadeEtapa, ParteEtapaEnum } from 'neocatecumenal';
+import type { Prisma } from 'src/prisma/generated-client.js';
+
+type ComunidadeEtapaComEtapa = Prisma.comunidadeEtapaGetPayload<{
+  include: { etapa: true };
+}>;
+
+function serializeComunidadeEtapa(
+  registro: ComunidadeEtapaComEtapa,
+): ComunidadeEtapa {
+  return {
+    ...registro,
+    etapa: {
+      id: registro.etapa.id,
+      descricao: registro.etapa.descricao,
+      parteEtapa: registro.etapa.parteEtapa as ParteEtapaEnum,
+    },
+  };
+}
 
 @Injectable()
 export class EtapaComunidadeService extends BaseService {
@@ -50,26 +68,30 @@ export class EtapaComunidadeService extends BaseService {
     return etapa;
   }
 
-  findAll(comunidadeId: number): Promise<ComunidadeEtapa[]> {
+  async findAll(comunidadeId: number): Promise<ComunidadeEtapa[]> {
     this.validateReadAbility('etapa');
     // TODO: futuramente vai precisar de listar a equipe. Nesse caso precisa criar um arquivo serializador
-    return this.prisma.comunidadeEtapa.findMany({
+    const registros = await this.prisma.comunidadeEtapa.findMany({
       where: { comunidadeId },
       include: {
         etapa: true,
       },
       orderBy: { etapaId: 'asc' },
     });
+
+    return registros.map(serializeComunidadeEtapa);
   }
 
-  findOne(comunidadeId: number, id: number): Promise<ComunidadeEtapa> {
+  async findOne(comunidadeId: number, id: number): Promise<ComunidadeEtapa> {
     this.validateReadAbility('etapa');
-    return this.prisma.comunidadeEtapa.findFirstOrThrow({
+    const registro = await this.prisma.comunidadeEtapa.findFirstOrThrow({
       where: { id, comunidadeId },
       include: {
         etapa: true,
       },
     });
+
+    return serializeComunidadeEtapa(registro);
   }
 
   async update(id: number, dto: UpdateEtapaDto, userId?: string) {
