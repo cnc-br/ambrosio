@@ -228,14 +228,14 @@ describe('PessoaUpdateScope (e2e)', () => {
     await criarVinculo(pessoaPropriaETerceira.id, comunidade1.id);
     await criarVinculo(pessoaPropriaETerceira.id, comunidade2.id);
 
-    // Pessoas para GET /pessoa/conjugue (sem casal)
-    await criarPessoa('e2e-scope-conjugue-1', 'Conjugue 1', 'M').then(
+    // Pessoas para GET /pessoa/conjuge (sem casal)
+    await criarPessoa('e2e-scope-conjuge-1', 'Conjuge 1', 'M').then(
       (pessoa) => criarVinculo(pessoa.id, comunidade1.id),
     );
-    await criarPessoa('e2e-scope-conjugue-2', 'Conjugue 2', 'F').then(
+    await criarPessoa('e2e-scope-conjuge-2', 'Conjuge 2', 'F').then(
       (pessoa) => criarVinculo(pessoa.id, comunidade2.id),
     );
-    await criarPessoa('e2e-scope-conjugue-3', 'Conjugue 3', 'M').then(
+    await criarPessoa('e2e-scope-conjuge-3', 'Conjuge 3', 'M').then(
       (pessoa) =>
         Promise.all([
           criarVinculo(pessoa.id, comunidade1.id),
@@ -480,9 +480,9 @@ describe('PessoaUpdateScope (e2e)', () => {
     expect(response.body.statusCode).toBe(404);
   });
 
-  it(`${principal}/conjugue (GET) - SECRETARIA_PAROQUIA da paróquia 1 lista apenas cônjuges da própria paróquia`, async () => {
+  it(`${principal}/conjuge (GET) - SECRETARIA_PAROQUIA da paróquia 1 lista apenas cônjuges da própria paróquia`, async () => {
     const response = await request(app.getHttpServer())
-      .get(`/${principal}/conjugue?sexo=M`)
+      .get(`/${principal}/conjuge?sexo=M`)
       .set('Authorization', `Bearer ${tokenSecretaria1}`);
 
     expect(response.status).toBe(200);
@@ -491,9 +491,9 @@ describe('PessoaUpdateScope (e2e)', () => {
     expect(ids).not.toContain(pessoaOutra.id);
   });
 
-  it(`${principal}/conjugue (GET) - SECRETARIA_PAROQUIA da paróquia 2 lista apenas cônjuges da própria paróquia`, async () => {
+  it(`${principal}/conjuge (GET) - SECRETARIA_PAROQUIA da paróquia 2 lista apenas cônjuges da própria paróquia`, async () => {
     const response = await request(app.getHttpServer())
-      .get(`/${principal}/conjugue?sexo=M`)
+      .get(`/${principal}/conjuge?sexo=M`)
       .set('Authorization', `Bearer ${tokenSecretaria2}`);
 
     expect(response.status).toBe(200);
@@ -502,9 +502,9 @@ describe('PessoaUpdateScope (e2e)', () => {
     expect(ids).not.toContain(pessoaPropria.id);
   });
 
-  it(`${principal}/conjugue (GET) - ADMIN lista todos os cônjuges`, async () => {
+  it(`${principal}/conjuge (GET) - ADMIN lista todos os cônjuges`, async () => {
     const response = await request(app.getHttpServer())
-      .get(`/${principal}/conjugue?sexo=M`)
+      .get(`/${principal}/conjuge?sexo=M`)
       .set('Authorization', `Bearer ${tokenAdmin}`);
 
     expect(response.status).toBe(200);
@@ -517,7 +517,7 @@ describe('PessoaUpdateScope (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post(`/${principal}/casal`)
       .set('Authorization', `Bearer ${tokenSecretaria1}`)
-      .send({ pessoaId: pessoaCasal1.id, conjugueId: pessoaCasal2.id });
+      .send({ pessoaId: pessoaCasal1.id, conjugeId: pessoaCasal2.id });
 
     expect(response.status).toBe(201);
     expect(response.body.data).toHaveProperty('pessoaMaridoId');
@@ -541,7 +541,7 @@ describe('PessoaUpdateScope (e2e)', () => {
       .set('Authorization', `Bearer ${tokenSecretaria1}`)
       .send({
         pessoaId: pessoaCasalHistorico.id,
-        conjugueId: pessoaCasalAtiva.id,
+        conjugeId: pessoaCasalAtiva.id,
       });
 
     expect(response.status).toBe(201);
@@ -562,7 +562,7 @@ describe('PessoaUpdateScope (e2e)', () => {
       .set('Authorization', `Bearer ${tokenSecretaria1}`)
       .send({
         pessoaId: pessoaCasalOutraComunidade1.id,
-        conjugueId: pessoaCasalOutraComunidade2.id,
+        conjugeId: pessoaCasalOutraComunidade2.id,
       });
 
     expect(response.status).toBe(400);
@@ -573,7 +573,7 @@ describe('PessoaUpdateScope (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post(`/${principal}/casal`)
       .set('Authorization', `Bearer ${tokenSecretaria1}`)
-      .send({ pessoaId: pessoaPropria.id, conjugueId: pessoaOutra.id });
+      .send({ pessoaId: pessoaPropria.id, conjugeId: pessoaOutra.id });
 
     expect(response.status).toBe(403);
     expect(response.body.error).toBe('Forbidden');

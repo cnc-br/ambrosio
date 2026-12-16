@@ -102,7 +102,7 @@ O sistema SHALL permitir que `SECRETARIA_PAROQUIA` crie um casal por `POST /pess
 - **THEN** o sistema responde 201 e o casal é criado, sem restrição de escopo
 
 #### Scenario: Pessoa inexistente no casal
-- **WHEN** um usuário com permissão envia `POST /pessoa/casal` com um `pessoaId` ou `conjugueId` inexistente
+- **WHEN** um usuário com permissão envia `POST /pessoa/casal` com um `pessoaId` ou `conjugeId` inexistente
 - **THEN** o sistema responde 404 com `message` `O registro de 'Pessoa' não foi encontrado.` e `statusCode` 404, sem criar o casal
 
 #### Scenario: Perfil sem permissão de criação de casal
@@ -115,24 +115,24 @@ O sistema SHALL permitir que `SECRETARIA_PAROQUIA` crie um casal por `POST /pess
 
 ### Requirement: Leitura de cônjuges no escopo de paróquia
 
-O sistema SHALL permitir que `SECRETARIA_PAROQUIA` liste cônjuges por `GET /pessoa/conjugue` apenas para pessoas nas suas paróquias, e que `SECRETARIA_CNC` liste os cônjuges das paróquias das suas regiões. `ADMIN` SHALL listar todos os cônjuges disponíveis. `NAO_IDENTIFICADO` SHALL ser rejeitado com 403.
+O sistema SHALL permitir que `SECRETARIA_PAROQUIA` liste cônjuges por `GET /pessoa/conjuge` apenas para pessoas nas suas paróquias, e que `SECRETARIA_CNC` liste os cônjuges das paróquias das suas regiões. `ADMIN` SHALL listar todos os cônjuges disponíveis. `NAO_IDENTIFICADO` SHALL ser rejeitado com 403.
 
 #### Scenario: SECRETARIA_CNC lista cônjuges da própria paróquia
-- **WHEN** um usuário `SECRETARIA_CNC` vinculado à região R chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `SECRETARIA_CNC` vinculado à região R chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta contém apenas pessoas casadas sem cônjuge cujo vínculo ativo está em paróquia de um setor da região R
 
 #### Scenario: SECRETARIA_CNC sem paróquias lista cônjuges
-- **WHEN** um usuário `SECRETARIA_CNC` sem vínculos em `usuarioRegiao` chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `SECRETARIA_CNC` sem vínculos em `usuarioRegiao` chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta é 200 com lista vazia
 
 #### Scenario: ADMIN lista todos os cônjuges
-- **WHEN** um usuário `ADMIN` chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `ADMIN` chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta contém cônjuges disponíveis de todas as paróquias, sem restrição
 
 #### Scenario: Perfil sem permissão de leitura de cônjuges
-- **WHEN** um usuário sem permissão de leitura de pessoa chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário sem permissão de leitura de pessoa chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** o sistema responde 403 com `error` `Forbidden` e `statusCode` 403
 
 #### Scenario: SECRETARIA_PAROQUIA lista cônjuges da própria paróquia
-- **WHEN** um usuário `SECRETARIA_PAROQUIA` vinculado à paróquia X chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `SECRETARIA_PAROQUIA` vinculado à paróquia X chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta contém apenas pessoas casadas sem cônjuge cujo vínculo ativo está na paróquia X

@@ -91,7 +91,7 @@ Comportamento de exclusão definido no schema:
 - Regra de negócio: `BUSINESS_RULES.md` PE-001.
 
 ### DI-003 — Carisma de casal
-Quando o carisma tem `casalAndaJunto = true`, o casal é tratado como **um único item** (marido + `conjugue`), mesmo que os dois tenham o carisma. Ver `openspec/specs/comunidade/spec.md`.
+Quando o carisma tem `casalAndaJunto = true`, o casal é tratado como **um único item** (marido + `conjuge`), mesmo que os dois tenham o carisma. Ver `openspec/specs/comunidade/spec.md`.
 
 ### DI-004 — Sexo coerente com a situação religiosa
 `situacaoReligiosa.sexoUnico` restringe o sexo da pessoa (ex.: padre/bispo só masculino, freira só feminino). A validação ocorre na aplicação contra os dados externos.

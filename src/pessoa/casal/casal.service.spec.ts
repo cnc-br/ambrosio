@@ -38,12 +38,12 @@ describe('CasalService', () => {
   };
 
   const pessoa = { id: 1, externalId: 'uuid-pessoa' };
-  const conjugue = { id: 2, externalId: 'uuid-conjugue' };
+  const conjuge = { id: 2, externalId: 'uuid-conjuge' };
   const externalPessoa = {
     sexo: 'M',
     estadoCivil: 'C',
   };
-  const externalConjugue = {
+  const externalConjuge = {
     sexo: 'F',
     estadoCivil: 'C',
   };
@@ -64,10 +64,10 @@ describe('CasalService', () => {
   const prepararCasal = () => {
     pessoaRepositoryMock.findUniqueOrThrowPorId
       .mockResolvedValueOnce(pessoa)
-      .mockResolvedValueOnce(conjugue);
+      .mockResolvedValueOnce(conjuge);
     saoPedroPessoaServiceMock.findExternalPessoaByUuid
       .mockResolvedValueOnce(externalPessoa)
-      .mockResolvedValueOnce(externalConjugue);
+      .mockResolvedValueOnce(externalConjuge);
     pessoaCasalRepositoryMock.findFirst.mockResolvedValue(null);
     pessoaCasalRepositoryMock.create.mockResolvedValue(casalCriado);
     comunidadeServiceMock.findComunidadesAtivasPorPessoaId.mockResolvedValue(
@@ -117,7 +117,7 @@ describe('CasalService', () => {
   });
 
   describe('createCasal', () => {
-    const createCasalDto = { pessoaId: 1, conjugueId: 2 };
+    const createCasalDto = { pessoaId: 1, conjugeId: 2 };
 
     it('SECRETARIA_PAROQUIA cria casal com as duas pessoas no escopo', async () => {
       setAbility(UserRoleEnum.SECRETARIA_PAROQUIA, 'usuario-secretaria');

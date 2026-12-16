@@ -3,7 +3,7 @@
 ## 1. TDD — Teste do serializer de carismas
 
 - [x] 1.1 Escrever um teste de unidade de `serializeComunidadeResponse` que, dado um `comunidade` de prisma contendo `comunidadePessoas` com `pessoa.pessoaCarismas`, produza o array `carismas` agregado por carisma (id/descricao/tipo) com cada `pessoas` preenchida. Verificar: `npm run test` passa e o shape casa com `ComunidadeCarisma`.
-- [x] 1.2 No mesmo teste, cobrir o caso de pessoa com cônjuge (`pessoaCasal`) e carisma `casalAndaJunto: true`: espera-se `casal: true`, `conjugue` com `id`/`externalId`/`nome`. E o caso de pessoa sem cônjuge: `casal: false`, `conjugue` ausente. Verificar: `npm run test` passa.
+- [x] 1.2 No mesmo teste, cobrir o caso de pessoa com cônjuge (`pessoaCasal`) e carisma `casalAndaJunto: true`: espera-se `casal: true`, `conjuge` com `id`/`externalId`/`nome`. E o caso de pessoa sem cônjuge: `casal: false`, `conjuge` ausente. Verificar: `npm run test` passa.
 - [x] 1.3 Cobrir comunidade sem pessoas com carisma: `carismas` retorna `[]` (não `undefined`). Verificar: `npm run test` passa.
 
 ## 2. Implementação — include no findOne e resolução externa
@@ -13,7 +13,7 @@
 
 ## 3. Serialização — montar carismas no serializer
 
-- [x] 3.1 Estender `comunidade.serialize.ts` para receber os dados resolvidos e montar `carismas`, agrupando as pessoas por carisma e preenchendo `casal`/`conjugue` conforme `pessoaCasal` + `carisma.casalAndaJunto`; retornar `[]` quando não houver pessoas com carisma. Verificar: `npm run test` passa para `comunidade.serialize` e `comunidade.service`.
+- [x] 3.1 Estender `comunidade.serialize.ts` para receber os dados resolvidos e montar `carismas`, agrupando as pessoas por carisma e preenchendo `casal`/`conjuge` conforme `pessoaCasal` + `carisma.casalAndaJunto`; retornar `[]` quando não houver pessoas com carisma. Verificar: `npm run test` passa para `comunidade.serialize` e `comunidade.service`.
 
 ## 4. Integração — teste e2e / controller
 

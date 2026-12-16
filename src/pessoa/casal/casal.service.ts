@@ -32,28 +32,28 @@ export class CasalService extends BaseService {
   async createCasal(createCasalDto: CreateCasalDto, userId?: string) {
     this.validateCreateAbility('pessoa');
     const pessoaId = createCasalDto.pessoaId;
-    const conjugueId = createCasalDto.conjugueId;
+    const conjugeId = createCasalDto.conjugeId;
 
     await Promise.all([
       this.pessoaService.validarPessoaDentroDoEscopoDeAtualizacao(pessoaId),
-      this.pessoaService.validarPessoaDentroDoEscopoDeAtualizacao(conjugueId),
+      this.pessoaService.validarPessoaDentroDoEscopoDeAtualizacao(conjugeId),
     ]);
 
-    const [pessoa, conjugue] = await Promise.all([
+    const [pessoa, conjuge] = await Promise.all([
       this.pessoaRepository.findUniqueOrThrowPorId(pessoaId),
-      this.pessoaRepository.findUniqueOrThrowPorId(conjugueId),
+      this.pessoaRepository.findUniqueOrThrowPorId(conjugeId),
     ]);
 
-    const [pessoaExternal, conjugueExternal] = await Promise.all([
+    const [pessoaExternal, conjugeExternal] = await Promise.all([
       this.saoPedroPessoaService.findExternalPessoaByUuid(pessoa.externalId),
-      this.saoPedroPessoaService.findExternalPessoaByUuid(conjugue.externalId),
+      this.saoPedroPessoaService.findExternalPessoaByUuid(conjuge.externalId),
     ]);
 
     await this.validateMarriageEligibility(
       pessoaExternal,
-      conjugueExternal,
+      conjugeExternal,
       pessoa.id,
-      conjugue.id,
+      conjuge.id,
     );
 
     let pessoaMaridoId: number;
@@ -61,13 +61,13 @@ export class CasalService extends BaseService {
 
     if (pessoaExternal.sexo === SEXO_ENUM.MASCULINO.substring(0, 1)) {
       pessoaMaridoId = pessoa.id;
-      pessoaMulherId = conjugue.id;
+      pessoaMulherId = conjuge.id;
     } else if (pessoaExternal.sexo === SEXO_ENUM.FEMININO.substring(0, 1)) {
-      pessoaMaridoId = conjugue.id;
+      pessoaMaridoId = conjuge.id;
       pessoaMulherId = pessoa.id;
     } else {
       this.logger.error(
-        `Sexo inválido para pessoa ID ${pessoa.id} ou conjugue ID ${conjugue.id}`,
+        `Sexo inválido para pessoa ID ${pessoa.id} ou conjuge ID ${conjuge.id}`,
       );
       throw new HttpException(
         'Marido ou esposa esta com os sexo (F ou M) cadastrado de forma errada. Verificar.',
@@ -75,11 +75,11 @@ export class CasalService extends BaseService {
       );
     }
 
-    const [comunidadesPessoa, comunidadesConjugue] = await Promise.all([
+    const [comunidadesPessoa, comunidadesConjuge] = await Promise.all([
       this.comunidadeService.findComunidadesAtivasPorPessoaId(pessoa.id),
-      this.comunidadeService.findComunidadesAtivasPorPessoaId(conjugue.id),
+      this.comunidadeService.findComunidadesAtivasPorPessoaId(conjuge.id),
     ]);
-    this.validarMesmaComunidade(comunidadesPessoa, comunidadesConjugue);
+    this.validarMesmaComunidade(comunidadesPessoa, comunidadesConjuge);
 
     const casal = await this.pessoaCasalRepository.create({
       pessoaMaridoId,
@@ -90,9 +90,9 @@ export class CasalService extends BaseService {
 
     await this.juntarCasalNaMesmaComunidade(
       pessoa.id,
-      conjugue.id,
+      conjuge.id,
       comunidadesPessoa,
-      comunidadesConjugue,
+      comunidadesConjuge,
     );
     return casal;
   }
@@ -153,14 +153,14 @@ export class CasalService extends BaseService {
    */
   private validarMesmaComunidade(
     comunidadesPessoa: number[],
-    comunidadesConjugue: number[],
+    comunidadesConjuge: number[],
   ) {
-    if (comunidadesPessoa.length === 0 || comunidadesConjugue.length === 0) {
+    if (comunidadesPessoa.length === 0 || comunidadesConjuge.length === 0) {
       return;
     }
 
     const compartilhamComunidade = comunidadesPessoa.some((comunidadeId) =>
-      comunidadesConjugue.includes(comunidadeId),
+      comunidadesConjuge.includes(comunidadeId),
     );
 
     if (!compartilhamComunidade) {
@@ -173,21 +173,21 @@ export class CasalService extends BaseService {
 
   private async juntarCasalNaMesmaComunidade(
     pessoaId: number,
-    conjugueId: number,
+    conjugeId: number,
     comunidadesPessoa: number[],
-    comunidadesConjugue: number[],
+    comunidadesConjuge: number[],
   ) {
-    if (comunidadesPessoa.length > 0 && comunidadesConjugue.length > 0) {
+    if (comunidadesPessoa.length > 0 && comunidadesConjuge.length > 0) {
       return;
     }
 
-    const comunidadeDestino = comunidadesPessoa[0] ?? comunidadesConjugue[0];
+    const comunidadeDestino = comunidadesPessoa[0] ?? comunidadesConjuge[0];
     if (comunidadeDestino === undefined) {
       return;
     }
 
     const pessoaSemComunidade =
-      comunidadesPessoa.length === 0 ? pessoaId : conjugueId;
+      comunidadesPessoa.length === 0 ? pessoaId : conjugeId;
 
     this.logger.log(
       `Adicionando pessoa ID ${pessoaSemComunidade} à comunidade ID ${comunidadeDestino}`,
@@ -200,13 +200,13 @@ export class CasalService extends BaseService {
 
   private async validateMarriageEligibility(
     pessoaExternal: Pessoa,
-    conjugueExternal: Pessoa,
+    conjugeExternal: Pessoa,
     pessoaId: number,
-    conjugueId: number,
+    conjugeId: number,
   ) {
     if (
       pessoaExternal.estadoCivil !== EstadoCivilEnum.CASADO.substring(0, 1) ||
-      conjugueExternal.estadoCivil !== EstadoCivilEnum.CASADO.substring(0, 1)
+      conjugeExternal.estadoCivil !== EstadoCivilEnum.CASADO.substring(0, 1)
     ) {
       throw new HttpException(
         'Apenas pessoas com estado civil casado podem se casar',
@@ -214,31 +214,31 @@ export class CasalService extends BaseService {
       );
     }
 
-    if (pessoaExternal.sexo === conjugueExternal.sexo) {
+    if (pessoaExternal.sexo === conjugeExternal.sexo) {
       throw new HttpException(
         'Casal do mesmo sexo! Não existe casal do mesmo sexo. Verificar.',
         400,
       );
     }
 
-    const existingConjugue = await this.pessoaCasalRepository.findFirst({
+    const existingConjuge = await this.pessoaCasalRepository.findFirst({
       OR: [
         {
           pessoaMaridoId: pessoaId,
         },
         {
-          pessoaMaridoId: conjugueId,
+          pessoaMaridoId: conjugeId,
         },
         {
           pessoaMulherId: pessoaId,
         },
         {
-          pessoaMulherId: conjugueId,
+          pessoaMulherId: conjugeId,
         },
       ],
     });
 
-    if (existingConjugue) {
+    if (existingConjuge) {
       throw new HttpException(
         'Marido ou mulher já está em outro relacionamento.',
         400,

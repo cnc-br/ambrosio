@@ -18,11 +18,11 @@ O sistema SHALL permitir que um usuário `SECRETARIA_CNC` leia todas as pessoas,
 
 ### Requirement: Criação de casal no escopo de paróquia
 
-O sistema SHALL permitir que `SECRETARIA_CNC` crie um casal por `POST /pessoa/casal` apenas quando as duas pessoas (`pessoaId` e `conjugueId`) estiverem no escopo do usuário. `ADMIN` SHALL manter a criação irrestrita. Pessoa sem vínculo ativo SHALL ser considerada no escopo.
+O sistema SHALL permitir que `SECRETARIA_CNC` crie um casal por `POST /pessoa/casal` apenas quando as duas pessoas (`pessoaId` e `conjugeId`) estiverem no escopo do usuário. `ADMIN` SHALL manter a criação irrestrita. Pessoa sem vínculo ativo SHALL ser considerada no escopo.
 
 #### Scenario: SECRETARIA_CNC cria casal com as duas pessoas no escopo
 
-- **WHEN** um usuário `SECRETARIA_CNC` vinculado à paróquia X envia `POST /pessoa/casal` com `pessoaId` e `conjugueId` de pessoas com vínculo ativo em comunidades da paróquia X
+- **WHEN** um usuário `SECRETARIA_CNC` vinculado à paróquia X envia `POST /pessoa/casal` com `pessoaId` e `conjugeId` de pessoas com vínculo ativo em comunidades da paróquia X
 - **THEN** o sistema responde 201 e o casal é criado
 
 #### Scenario: SECRETARIA_CNC cria casal com uma pessoa sem vínculo ativo
@@ -47,7 +47,7 @@ O sistema SHALL permitir que `SECRETARIA_CNC` crie um casal por `POST /pessoa/ca
 
 #### Scenario: Pessoa inexistente no casal
 
-- **WHEN** um usuário com permissão envia `POST /pessoa/casal` com um `pessoaId` ou `conjugueId` inexistente
+- **WHEN** um usuário com permissão envia `POST /pessoa/casal` com um `pessoaId` ou `conjugeId` inexistente
 - **THEN** o sistema responde 404 com `message` `O registro de 'Pessoa' não foi encontrado.` e `statusCode` 404, sem criar o casal
 
 #### Scenario: Perfil sem permissão de criação de casal
@@ -57,26 +57,26 @@ O sistema SHALL permitir que `SECRETARIA_CNC` crie um casal por `POST /pessoa/ca
 
 ### Requirement: Leitura de cônjuges no escopo de paróquia
 
-O sistema SHALL permitir que `SECRETARIA_CNC` liste cônjuges disponíveis por `GET /pessoa/conjugue` apenas para pessoas nas suas paróquias. `ADMIN` SHALL listar todos os cônjuges disponíveis. `NAO_IDENTIFICADO` SHALL ser rejeitado com 403.
+O sistema SHALL permitir que `SECRETARIA_CNC` liste cônjuges disponíveis por `GET /pessoa/conjuge` apenas para pessoas nas suas paróquias. `ADMIN` SHALL listar todos os cônjuges disponíveis. `NAO_IDENTIFICADO` SHALL ser rejeitado com 403.
 
 #### Scenario: SECRETARIA_CNC lista cônjuges da própria paróquia
 
-- **WHEN** um usuário `SECRETARIA_CNC` vinculado à paróquia X chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `SECRETARIA_CNC` vinculado à paróquia X chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta contém apenas pessoas casadas sem cônjuge cujo vínculo ativo está na paróquia X
 
 #### Scenario: SECRETARIA_CNC sem paróquias lista cônjuges
 
-- **WHEN** um usuário `SECRETARIA_CNC` sem vínculos em `usuarioParoquia` chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `SECRETARIA_CNC` sem vínculos em `usuarioParoquia` chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta é 200 com lista vazia
 
 #### Scenario: ADMIN lista todos os cônjuges
 
-- **WHEN** um usuário `ADMIN` chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário `ADMIN` chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** a resposta contém cônjuges disponíveis de todas as paróquias, sem restrição
 
 #### Scenario: Perfil sem permissão de leitura de cônjuges
 
-- **WHEN** um usuário sem permissão de leitura de pessoa chama `GET /pessoa/conjugue?sexo=M`
+- **WHEN** um usuário sem permissão de leitura de pessoa chama `GET /pessoa/conjuge?sexo=M`
 - **THEN** o sistema responde 403 com `error` `Forbidden` e `statusCode` 403
 
 ## MODIFIED Requirements

@@ -262,7 +262,7 @@ export class CarismaService extends BaseService {
             pessoa: {
               id: pc.pessoa.id,
               nome: pessoaDetails.nome,
-              casal: pessoaDetails.conjugue ? true : false,
+              casal: pessoaDetails.conjuge ? true : false,
             },
             carisma: {
               id: pc.carismaId,

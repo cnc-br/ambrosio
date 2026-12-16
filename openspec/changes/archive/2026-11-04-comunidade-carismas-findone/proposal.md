@@ -8,7 +8,7 @@ A comunidade precisa expor os **carismas** (responsável, co-responsável, cateq
 
 - Popular o atributo `carismas` no objeto de resposta do `findOne` de comunidade (`src/comunidade/comunidade.service.ts`), conforme o tipo `ComunidadeCarisma` de `neocatecumenal`.
 - `carismas` é um array de carismas onde cada item contém `id`, `descricao`, `tipo` e `pessoas` (as pessoas da comunidade que possuem aquele carisma).
-- Cada pessoa em `pessoas` carrega `id`, `externalId`, `nome`, `casal` (booleano) e `conjugue` (nome/`externalId` do cônjuge, quando o carisma anda em casal) — derivados da relação `comunidadePessoas → pessoa.pessoaCasal`.
+- Cada pessoa em `pessoas` carrega `id`, `externalId`, `nome`, `casal` (booleano) e `conjuge` (nome/`externalId` do cônjuge, quando o carisma anda em casal) — derivados da relação `comunidadePessoas → pessoa.pessoaCasal`.
 - A alteração atinge apenas a função `findOne`; `findAll` e demais métodos permanecem inalterados.
 
 ## Capabilities
