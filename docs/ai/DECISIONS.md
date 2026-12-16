@@ -65,6 +65,13 @@ códigos externos `D` e `N` da API sao-pedro serializam como `undefined`.
 **Implementação:** change `vincular-paroquias-equipe` — model `equipeParoquia` + migration, DTO `paroquias` obrigatório, validação via `accessibleBy(ability, 'read').paroquia`, sincronização transacional por diferença no `PATCH`, `EquipeRepository` e `PAROQUIA_BASICA_SELECT` na resposta.
 **Status:** implementada; change arquivado em `2026-12-10-vincular-paroquias-equipe`.
 
+## D-010 — Etapas com escrita restrita a ADMIN e enum ParteEtapaEnum da lib neocatecumenal
+
+**Decisão:** `POST /etapas` e `PATCH /etapas/:id` são exclusivos de `ADMIN`; `GET /etapas` e `GET /etapas/:id` seguem públicos. `parteEtapa` é obrigatório no cadastro e na edição e usa o enum `ParteEtapaEnum` exportado pela lib `neocatecumenal` (a partir da `2.6.23`), com os valores `PRE_CATECUMENATO`, `CATECUMENATO` e `ELEICAO`, alinhados ao enum Prisma `parteEtapaEnum`. `descricao` é obrigatória no cadastro e opcional na edição. Não há rota de exclusão de etapa.
+**Motivo:** usar o contrato compartilhado entre API e frontend para o enum, evitar cadastro manual no banco e manter a escrita administrativa restrita ao `ADMIN`, como nos avisos.
+**Implementação:** change `cadastro-edicao-etapas` — DTOs `CreateEtapaDto`/`UpdateEtapaDto`, `EtapasService.create/update` com autoria do usuário autenticado, controller com `AuthGuard`/`RoleGuard`/`@RequiredRoles(UserRoleEnum.ADMIN)` e dependência `neocatecumenal` atualizada para `^2.6.23`.
+**Status:** implementada; change arquivado em `2026-12-16-cadastro-edicao-etapas`.
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.
