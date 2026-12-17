@@ -1,5 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { faker } from '@faker-js/faker/locale/pt_BR';
+import { ParteEtapaEnum } from 'neocatecumenal';
+import { DashboardIndicadoresDto } from 'src/dashboard/dto/dashboard-response.dto.js';
+import { DashboardService } from 'src/dashboard/dashboard.service.js';
 import { PrismaService } from 'src/prisma.service.js';
 import { setupTestModule } from './test-setup.js';
 
@@ -108,6 +112,16 @@ describe('DashboardController (e2e)', () => {
         (quantidade) => typeof quantidade === 'number',
       ),
     ).toBe(true);
+    expect(Object.keys(indicadores.parteEtapa)).toEqual([
+      'PRE_CATECUMENATO',
+      'CATECUMENATO',
+      'ELEICAO',
+    ]);
+    expect(indicadores.parteEtapa).toEqual({
+      PRE_CATECUMENATO: expect.any(Number),
+      CATECUMENATO: expect.any(Number),
+      ELEICAO: expect.any(Number),
+    });
   });
 
   it(`/${principal} (GET) - 200 | nao deve expor dados pessoais`, async () => {
@@ -138,5 +152,141 @@ describe('DashboardController (e2e)', () => {
 
     expect(resSecretaria.body.data).toEqual(resAdmin.body.data);
     expect(resSecretaria.body.data.membros).toBe(resAdmin.body.data.membros);
+    expect(resSecretaria.body.data.parteEtapa).toEqual(
+      resAdmin.body.data.parteEtapa,
+    );
+  });
+
+  it(`/${principal} (GET) - 200 | conta comunidades por parte da última etapa cadastrada`, async () => {
+    // O DashboardService cacheia por 60s; força a limpeza para validar os dados criados.
+    type DashboardServiceComCache = DashboardService & {
+      cache: DashboardIndicadoresDto | null;
+      cacheExpiresAt: number;
+    };
+    const dashboardService = app.get(
+      DashboardService,
+    ) as DashboardServiceComCache;
+    const limparCache = () => {
+      dashboardService.cache = null;
+      dashboardService.cacheExpiresAt = 0;
+    };
+
+    limparCache();
+    const baselineRes = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .expect(200);
+    const baseline = baselineRes.body.data as {
+      comunidades: number;
+      parteEtapa: Record<string, number>;
+    };
+
+    const paroquiaId = 1;
+    const numerosUsados = await prisma.comunidade.findMany({
+      where: { paroquiaId },
+      select: { numeroDaComunidade: true },
+    });
+    const numeroLivre = () => {
+      let numero = 5000;
+      while (
+        numerosUsados.some((c) => c.numeroDaComunidade === numero)
+      ) {
+        numero += 1;
+      }
+      numerosUsados.push({ numeroDaComunidade: numero });
+      return numero;
+    };
+
+    const etapaIds: number[] = [];
+    const comunidadeIds: number[] = [];
+    try {
+      const criarEtapa = (parteEtapa: ParteEtapaEnum) =>
+        prisma.etapa.create({
+          data: {
+            descricao: `dashboard e2e partes ${faker.lorem.words(2)}`,
+            parteEtapa,
+          },
+        });
+
+      const etapaPre = await criarEtapa(ParteEtapaEnum.PRE_CATECUMENATO);
+      const etapaCat = await criarEtapa(ParteEtapaEnum.CATECUMENATO);
+      const etapaEleicao = await criarEtapa(ParteEtapaEnum.ELEICAO);
+      etapaIds.push(etapaPre.id, etapaCat.id, etapaEleicao.id);
+
+      const criarComunidade = () =>
+        prisma.comunidade.create({
+          data: {
+            numeroDaComunidade: numeroLivre(),
+            quantidadeMembros: 10,
+            paroquiaId,
+          },
+        });
+
+      // 1 comunidade em cada parte e 1 comunidade sem etapa não contada.
+      const [comunidadePre, comunidadeCat, comunidadeEleicao, semEtapa] =
+        await Promise.all([
+          criarComunidade(),
+          criarComunidade(),
+          criarComunidade(),
+          criarComunidade(),
+        ]);
+      comunidadeIds.push(
+        comunidadePre.id,
+        comunidadeCat.id,
+        comunidadeEleicao.id,
+        semEtapa.id,
+      );
+
+      // Comunidade com duas etapas: prevalece a última cadastrada (ELEICAO).
+      const comunidadeComHistorico = await criarComunidade();
+      comunidadeIds.push(comunidadeComHistorico.id);
+      await prisma.comunidadeEtapa.create({
+        data: { comunidadeId: comunidadeComHistorico.id, etapaId: etapaPre.id },
+      });
+      await prisma.comunidadeEtapa.create({
+        data: {
+          comunidadeId: comunidadeComHistorico.id,
+          etapaId: etapaEleicao.id,
+        },
+      });
+
+      await prisma.comunidadeEtapa.create({
+        data: { comunidadeId: comunidadePre.id, etapaId: etapaPre.id },
+      });
+      await prisma.comunidadeEtapa.create({
+        data: { comunidadeId: comunidadeCat.id, etapaId: etapaCat.id },
+      });
+      await prisma.comunidadeEtapa.create({
+        data: { comunidadeId: comunidadeEleicao.id, etapaId: etapaEleicao.id },
+      });
+
+      limparCache();
+      const res = await request(app.getHttpServer())
+        .get(`/${principal}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .expect(200);
+
+      const indicadores = res.body.data as {
+        comunidades: number;
+        parteEtapa: Record<string, number>;
+      };
+      expect(indicadores.comunidades).toBe(baseline.comunidades + 5);
+      expect(indicadores.parteEtapa).toEqual({
+        PRE_CATECUMENATO: baseline.parteEtapa.PRE_CATECUMENATO + 1,
+        CATECUMENATO: baseline.parteEtapa.CATECUMENATO + 1,
+        ELEICAO: baseline.parteEtapa.ELEICAO + 2,
+      });
+    } finally {
+      if (comunidadeIds.length > 0) {
+        await prisma.comunidade.deleteMany({
+          where: { id: { in: comunidadeIds } },
+        });
+      }
+      if (etapaIds.length > 0) {
+        await prisma.etapa.deleteMany({
+          where: { id: { in: etapaIds } },
+        });
+      }
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ParteEtapaEnum } from 'neocatecumenal';
 import { roles } from 'src/prisma/generated-client.js';
 
 export class PessoasIndicadorDto {
@@ -65,4 +66,15 @@ export class DashboardIndicadoresDto {
 
   @ApiProperty({ type: UsuariosIndicadorDto })
   usuarios: UsuariosIndicadorDto;
+
+  @ApiProperty({
+    description:
+      'Quantidade de comunidades por parte da etapa (última etapa cadastrada em `comunidadeEtapa`), sempre com as três chaves de `ParteEtapaEnum`.',
+    example: {
+      PRE_CATECUMENATO: 20,
+      CATECUMENATO: 10,
+      ELEICAO: 4,
+    },
+  })
+  parteEtapa: Record<ParteEtapaEnum, number>;
 }
