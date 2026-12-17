@@ -21,6 +21,11 @@ const indicadores = {
   equipes: 8,
   carismas: { total: 4, vinculos: 15 },
   usuarios: { total: 5, porPapel: {} },
+  parteEtapa: {
+    PRE_CATECUMENATO: 20,
+    CATECUMENATO: 10,
+    ELEICAO: 4,
+  },
 } as never;
 
 describe('DashboardController', () => {
