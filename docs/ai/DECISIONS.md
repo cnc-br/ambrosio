@@ -72,6 +72,17 @@ códigos externos `D` e `N` da API sao-pedro serializam como `undefined`.
 **Implementação:** change `cadastro-edicao-etapas` — DTOs `CreateEtapaDto`/`UpdateEtapaDto`, `EtapasService.create/update` com autoria do usuário autenticado, controller com `AuthGuard`/`RoleGuard`/`@RequiredRoles(UserRoleEnum.ADMIN)` e dependência `neocatecumenal` atualizada para `^2.6.23`.
 **Status:** implementada; change arquivado em `2026-12-16-cadastro-edicao-etapas`.
 
+## D-011 — Movimentação de pessoa entre comunidades preserva histórico na transferência e trata cadastro errado
+
+**Decisão:** `PATCH /comunidade/:idDestino/pessoa/:pessoaId` move a pessoa — e o cônjuge vinculado (`PE-003`) — para outra comunidade em uma única transação, com um `motivo` opcional:
+- `TRANSFERENCIA` (padrão): encerra o vínculo ativo de origem com `dataSaida`, **preservando o histórico** da comunidade de origem.
+- `CORRECAO_CADASTRO`: **remove** o vínculo de origem, sem histórico, para o caso de cadastro na comunidade errada (o vínculo nunca deveria ter existido).
+O destino é criado/reativado por `upsert`. A comunidade de destino pode estar em outra paróquia, desde que esteja no escopo de atualização do usuário.
+**Motivo:** catequistas precisam mover pessoas de comunidade (faltas constantes, casamento com alguém de outra comunidade, entre outros) sem duas chamadas, sem deixar a pessoa sem comunidade no intervalo e sem separar casais; e precisam corrigir um cadastro feito na comunidade errada sem que isso vire histórico.
+**Alternativas descartadas:** (a) gravar `observacao` de texto livre no vínculo do cadastro errado — o vínculo continuaria existindo/ativo e poluindo relatórios e escopo, sem filtro confiável; (b) coluna enum `motivo` em `comunidadePessoa`, nunca apagando — preservaria a auditoria do erro, mas exigiria migration e ajuste de relatórios para um caso pontual.
+**Implementação:** change `mover-pessoa-entre-comunidades` — nova rota no `ComunidadeController`, DTO `MoverPessoaDto` (`motivo`), `moverPessoa` no `ComunidadeService` com validações de escopo (destino, pessoa e cônjuge) e `$transaction`.
+**Status:** proposta; implementação no change `mover-pessoa-entre-comunidades`.
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.

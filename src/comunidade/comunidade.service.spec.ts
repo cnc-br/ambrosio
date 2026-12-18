@@ -19,6 +19,7 @@ import { EtapaComunidadeService } from './etapa/etapa-comunidade.service.js';
 import { HistoricoService } from './historico/historico.service.js';
 import { ComunidadeService } from './comunidade.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
+import { MotivoMovimentacao } from './dto/mover-pessoa.dto.js';
 
 describe('ComunidadeService', () => {
   let service: ComunidadeService;
@@ -515,6 +516,250 @@ describe('ComunidadeService', () => {
           update: { dataSaida: null },
         }),
       );
+    });
+  });
+
+  describe('movimentação de pessoa entre comunidades', () => {
+    const criarCaslService = () => {
+      const caslAbilityService = new CaslAbilityService();
+      caslAbilityService.createForUser({
+        id: 'usuario-mov',
+        role: UserRoleEnum.SECRETARIA_PAROQUIA,
+      } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+      return caslAbilityService;
+    };
+
+    const criarService = (prismaMock: PrismaService) => {
+      const scopedService = new ComunidadeService(
+        prismaMock,
+        {} as HistoricoService,
+        criarCaslService(),
+        {
+          findExternalPessoaByUuid: vi.fn(),
+        } as unknown as SaoPedroPessoaService,
+      );
+      vi.spyOn(scopedService, 'findOne').mockResolvedValue({ id: 9 } as never);
+      return scopedService;
+    };
+
+    const montarPrisma = () => {
+      const tx = {
+        comunidadePessoa: {
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+          upsert: vi.fn().mockResolvedValue({}),
+        },
+      };
+      const transaction = vi.fn(async (cb: (client: typeof tx) => unknown) =>
+        cb(tx),
+      );
+      const comunidadeFindFirst = vi.fn().mockResolvedValue({ id: 9 });
+      const pessoaFindFirst = vi.fn().mockResolvedValue({ id: 2 });
+      const pessoaCasalFindFirst = vi.fn().mockResolvedValue(null);
+      const comunidadePessoaFindFirst = vi.fn().mockResolvedValue(null);
+      const prismaMock = {
+        comunidade: {
+          findFirst: comunidadeFindFirst,
+          findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 9 }),
+        },
+        pessoa: {
+          findFirst: pessoaFindFirst,
+          findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 2 }),
+        },
+        pessoaCasal: { findFirst: pessoaCasalFindFirst },
+        comunidadePessoa: { findFirst: comunidadePessoaFindFirst },
+        $transaction: transaction,
+      } as unknown as PrismaService;
+      return {
+        prismaMock,
+        tx,
+        transaction,
+        comunidadeFindFirst,
+        pessoaFindFirst,
+        pessoaCasalFindFirst,
+        comunidadePessoaFindFirst,
+      };
+    };
+
+    it('TRANSFERENCIA encerra a origem com dataSaida e cria/reativa o destino', async () => {
+      const { prismaMock, tx } = montarPrisma();
+      const serviceMov = criarService(prismaMock);
+
+      await serviceMov.moverPessoa(
+        9,
+        2,
+        MotivoMovimentacao.TRANSFERENCIA,
+        'usuario-mov',
+      );
+
+      expect(tx.comunidadePessoa.updateMany).toHaveBeenCalledWith({
+        where: { pessoaId: 2, dataSaida: null, comunidadeId: { not: 9 } },
+        data: { dataSaida: expect.any(Date), atualizadoPorId: 'usuario-mov' },
+      });
+      expect(tx.comunidadePessoa.deleteMany).not.toHaveBeenCalled();
+      expect(tx.comunidadePessoa.upsert).toHaveBeenCalledWith({
+        where: { comunidadeId_pessoaId: { comunidadeId: 9, pessoaId: 2 } },
+        create: {
+          comunidadeId: 9,
+          pessoaId: 2,
+          dataEntrada: expect.any(Date),
+          cadastradoPorId: 'usuario-mov',
+          atualizadoPorId: 'usuario-mov',
+        },
+        update: { dataSaida: null, atualizadoPorId: 'usuario-mov' },
+      });
+    });
+
+    it('CORRECAO_CADASTRO remove o vínculo de origem sem histórico', async () => {
+      const { prismaMock, tx } = montarPrisma();
+      const serviceMov = criarService(prismaMock);
+
+      await serviceMov.moverPessoa(
+        9,
+        2,
+        MotivoMovimentacao.CORRECAO_CADASTRO,
+        'usuario-mov',
+      );
+
+      expect(tx.comunidadePessoa.deleteMany).toHaveBeenCalledWith({
+        where: { pessoaId: 2, dataSaida: null, comunidadeId: { not: 9 } },
+      });
+      expect(tx.comunidadePessoa.updateMany).not.toHaveBeenCalled();
+      expect(tx.comunidadePessoa.upsert).toHaveBeenCalledTimes(1);
+    });
+
+    it('motivo ausente assume TRANSFERENCIA', async () => {
+      const { prismaMock, tx } = montarPrisma();
+      const serviceMov = criarService(prismaMock);
+
+      await serviceMov.moverPessoa(9, 2, undefined, 'usuario-mov');
+
+      expect(tx.comunidadePessoa.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.comunidadePessoa.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('move o cônjuge vinculado junto', async () => {
+      const { prismaMock, tx, pessoaCasalFindFirst, comunidadePessoaFindFirst } =
+        montarPrisma();
+      pessoaCasalFindFirst.mockResolvedValue({
+        pessoaMaridoId: 2,
+        pessoaMulherId: 3,
+      });
+      comunidadePessoaFindFirst.mockResolvedValue({ id: 7 });
+      const serviceMov = criarService(prismaMock);
+
+      await serviceMov.moverPessoa(
+        9,
+        2,
+        MotivoMovimentacao.TRANSFERENCIA,
+        'usuario-mov',
+      );
+
+      expect(tx.comunidadePessoa.updateMany).toHaveBeenCalledTimes(2);
+      expect(tx.comunidadePessoa.upsert).toHaveBeenCalledTimes(2);
+      expect(tx.comunidadePessoa.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { comunidadeId_pessoaId: { comunidadeId: 9, pessoaId: 3 } },
+        }),
+      );
+    });
+
+    it('não move o cônjuge sem vínculo ativo', async () => {
+      const { prismaMock, tx, pessoaCasalFindFirst, comunidadePessoaFindFirst } =
+        montarPrisma();
+      pessoaCasalFindFirst.mockResolvedValue({
+        pessoaMaridoId: 2,
+        pessoaMulherId: 3,
+      });
+      comunidadePessoaFindFirst.mockResolvedValue(null);
+      const serviceMov = criarService(prismaMock);
+
+      await serviceMov.moverPessoa(
+        9,
+        2,
+        MotivoMovimentacao.TRANSFERENCIA,
+        'usuario-mov',
+      );
+
+      expect(tx.comunidadePessoa.upsert).toHaveBeenCalledTimes(1);
+      expect(tx.comunidadePessoa.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { comunidadeId_pessoaId: { comunidadeId: 9, pessoaId: 2 } },
+        }),
+      );
+    });
+
+    it('rejeita quando a comunidade de destino está fora do escopo', async () => {
+      const { prismaMock, transaction, comunidadeFindFirst } = montarPrisma();
+      comunidadeFindFirst.mockResolvedValue(null);
+      const serviceMov = criarService(prismaMock);
+
+      await expect(
+        serviceMov.moverPessoa(9, 2, MotivoMovimentacao.TRANSFERENCIA),
+      ).rejects.toThrow(ForbiddenException);
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejeita quando a pessoa está fora do escopo', async () => {
+      const { prismaMock, transaction, pessoaFindFirst } = montarPrisma();
+      pessoaFindFirst.mockResolvedValue(null);
+      const serviceMov = criarService(prismaMock);
+
+      await expect(
+        serviceMov.moverPessoa(9, 2, MotivoMovimentacao.TRANSFERENCIA),
+      ).rejects.toThrow(ForbiddenException);
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejeita quando o cônjuge está fora do escopo', async () => {
+      const {
+        prismaMock,
+        transaction,
+        pessoaFindFirst,
+        pessoaCasalFindFirst,
+        comunidadePessoaFindFirst,
+      } = montarPrisma();
+      pessoaCasalFindFirst.mockResolvedValue({
+        pessoaMaridoId: 2,
+        pessoaMulherId: 3,
+      });
+      comunidadePessoaFindFirst.mockResolvedValue({ id: 7 });
+      pessoaFindFirst.mockImplementation(
+        (args: { where: { AND: [{ id: number }, unknown] } }) =>
+          Promise.resolve(args.where.AND[0].id === 2 ? { id: 2 } : null),
+      );
+      const serviceMov = criarService(prismaMock);
+
+      await expect(
+        serviceMov.moverPessoa(9, 2, MotivoMovimentacao.TRANSFERENCIA),
+      ).rejects.toThrow(ForbiddenException);
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it('propaga a falha da transação', async () => {
+      const tx = {
+        comunidadePessoa: {
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+          deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+          upsert: vi.fn().mockRejectedValue(new Error('falha no banco')),
+        },
+      };
+      const transaction = vi.fn(async (cb: (client: typeof tx) => unknown) =>
+        cb(tx),
+      );
+      const prismaMock = {
+        comunidade: { findFirst: vi.fn().mockResolvedValue({ id: 9 }) },
+        pessoa: { findFirst: vi.fn().mockResolvedValue({ id: 2 }) },
+        pessoaCasal: { findFirst: vi.fn().mockResolvedValue(null) },
+        comunidadePessoa: { findFirst: vi.fn().mockResolvedValue(null) },
+        $transaction: transaction,
+      } as unknown as PrismaService;
+      const serviceMov = criarService(prismaMock);
+
+      await expect(
+        serviceMov.moverPessoa(9, 2, MotivoMovimentacao.TRANSFERENCIA),
+      ).rejects.toThrow('falha no banco');
+      expect(transaction).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -19,6 +19,15 @@ Regras de negócio que nunca podem ser violadas
 - A paróquia exibida para um bispo é derivada do vínculo da pessoa com a comunidade, não do cadastro de bispo. A paróquia exibida para um presbítero é a paróquia de trabalho do cadastro dele e pode ser diferente da paróquia da comunidade onde caminha.
 - Os filtros `cpf` e `externalId` continuam restritos a `pessoa` e não retornam bispos nem presbíteros.
 
+### PE-003 - Cônjuge acompanha a movimentação de comunidade
+**Descrição:** Casais não se separam. Quando uma pessoa é movida de comunidade, o cônjuge vinculado caminha junto, sem exigir a edição individual de cada pessoa.
+**Regra:** Se a pessoa possui cônjuge em `pessoaCasal` e o cônjuge tem vínculo ativo com comunidade, o cônjuge DEVE ser movido para a mesma comunidade de destino da pessoa, na mesma operação e no mesmo `motivo` (`TRANSFERENCIA` ou `CORRECAO_CADASTRO`).
+**Restrições:**
+- Cônjuge sem vínculo ativo NÃO é vinculado ao destino.
+- Se o cônjuge estiver fora do escopo de atualização do usuário, a movimentação DEVE ser rejeitada com 403 e nenhum vínculo DEVE ser alterado.
+- A regra vale para todo casal de `pessoaCasal`, independentemente de o carisma ser `casalAndaJunto`.
+- Regra de negócio relacionada: `PE-001` e `CO-002`.
+
 ## Comunidade
 ### CO-001 - Juntar ou unir uma comunidade com a outra
 **Descrição:** Quando a comunidade fica pequena pois seus membros vão saindo é preciso juntar uma comunidade com a outra.
@@ -29,6 +38,20 @@ Exemplo:
 - Comunidade 3 
 - Comunidade 4 
 Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunidade 4 vira comunidade 3 e assim por diante.
+
+### CO-002 - Movimentação de pessoa entre comunidades
+**Descrição:** Catequistas solicitam que uma pessoa passe a caminhar em outra comunidade, por diversos motivos: faltas constantes, casamento com alguém de outra comunidade, entre outros. Há também o caso de a pessoa ter sido cadastrada na comunidade errada (ex.: era a comunidade 4, cadastraram na 1). O sistema DEVE tratar os dois casos em uma única operação, sem exigir removê-la de uma comunidade e cadastrá-la em outra separadamente.
+**Regra:** `PATCH /comunidade/:idDestino/pessoa/:pessoaId` cria ou reativa o vínculo na comunidade de destino (`comunidadePessoa`) e trata o vínculo ativo de origem conforme o `motivo` informado:
+- `TRANSFERENCIA` (padrão, mudança real): **encerra** o vínculo de origem com `dataSaida`, preservando o histórico.
+- `CORRECAO_CADASTRO` (cadastro errado): **remove** o vínculo de origem, sem gerar histórico, pois o vínculo nunca deveria ter existido.
+**Restrições:**
+- A comunidade de destino pode estar em qualquer paróquia dentro do escopo do usuário; não precisa ser a mesma paróquia da origem.
+- `motivo` diferente de `TRANSFERENCIA` ou `CORRECAO_CADASTRO` → 400; `motivo` ausente assume `TRANSFERENCIA`.
+- Um vínculo encerrado no destino é reativado, sem duplicar o registro (ver `DI-001`).
+- A operação é atômica: se qualquer encerramento, remoção ou criação falhar, nenhum vínculo DEVE ser alterado.
+- A comunidade de destino e a pessoa precisam existir (404) e estar no escopo de atualização do usuário (403).
+- O cônjuge vinculado é movido junto, no mesmo motivo (`PE-003`).
+- A movimentação não altera a etapa: a pessoa passa a pertencer à etapa atual da comunidade de destino (a etapa pertence à comunidade, não à pessoa).
 
 ## Equipe de Catequista
 ### EQ-001 - Formato da equipe de catequista

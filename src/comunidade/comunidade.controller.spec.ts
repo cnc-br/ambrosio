@@ -18,6 +18,9 @@ import { EtapaComunidadeService } from './etapa/etapa-comunidade.service.js';
 import { HistoricoService } from './historico/historico.service.js';
 import { ComunidadeService } from './comunidade.service.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
+import { MotivoMovimentacao } from './dto/mover-pessoa.dto.js';
+import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
+import { RequestMethod } from '@nestjs/common';
 
 describe('ComunidadeController', () => {
   let controller: ComunidadeController;
@@ -66,5 +69,56 @@ describe('ComunidadeController', () => {
     expect(prismaService).toBeDefined();
     expect(abilityService).toBeDefined();
     expect(enderecoService).toBeDefined();
+  });
+
+  describe('moverPessoa', () => {
+    const criarControllerComMock = (moverPessoa: ReturnType<typeof vi.fn>) =>
+      new ComunidadeController({
+        moverPessoa,
+      } as unknown as ComunidadeService);
+
+    it('delega ao service assumindo TRANSFERENCIA quando o motivo é ausente', () => {
+      const moverPessoa = vi.fn().mockResolvedValue({ id: 9 });
+      const controllerComMock = criarControllerComMock(moverPessoa);
+
+      controllerComMock.moverPessoa(9, 2, {}, 'usuario-1');
+
+      expect(moverPessoa).toHaveBeenCalledWith(
+        9,
+        2,
+        MotivoMovimentacao.TRANSFERENCIA,
+        'usuario-1',
+      );
+    });
+
+    it('repassa o motivo informado', () => {
+      const moverPessoa = vi.fn().mockResolvedValue({ id: 9 });
+      const controllerComMock = criarControllerComMock(moverPessoa);
+
+      controllerComMock.moverPessoa(
+        9,
+        2,
+        { motivo: MotivoMovimentacao.CORRECAO_CADASTRO },
+        'usuario-1',
+      );
+
+      expect(moverPessoa).toHaveBeenCalledWith(
+        9,
+        2,
+        MotivoMovimentacao.CORRECAO_CADASTRO,
+        'usuario-1',
+      );
+    });
+
+    it('expõe a rota PATCH :idDestino/pessoa/:pessoaId', () => {
+      const moverPessoa = vi.fn();
+      const controllerComMock = criarControllerComMock(moverPessoa);
+
+      const path = Reflect.getMetadata(PATH_METADATA, controllerComMock.moverPessoa);
+      const method = Reflect.getMetadata(METHOD_METADATA, controllerComMock.moverPessoa);
+
+      expect(path).toBe(':idDestino/pessoa/:pessoaId');
+      expect(method).toBe(RequestMethod.PATCH);
+    });
   });
 });
