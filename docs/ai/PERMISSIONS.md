@@ -17,6 +17,12 @@ Podem fazer tudo que SECRETARIA_PAROQUIA pode fazer e ter acesso a mais paroquia
 - **Escopo**: a escrita não é filtrada por paróquia/região; a autorização é por papel. O vínculo com a paróquia da comunidade vem do cadastro de `pessoa`, não do clero.
 - `ADMIN` mantém acesso total via `manage all`; `NAO_IDENTIFICADO` recebe 403.
 
+## Comunidade
+
+- **Movimentação de pessoa** (`PATCH /comunidade/:idDestino/pessoa/:pessoaId`): exige permissão de atualização de comunidade e valida o escopo de atualização do usuário sobre a comunidade de destino, a pessoa e o cônjuge movido — paróquias de `usuarioParoquia` para `SECRETARIA_PAROQUIA`, paróquias dos setores das regiões de `usuarioRegiao` para `SECRETARIA_CNC`; `ADMIN` é irrestrito. O `motivo` (`TRANSFERENCIA`/`CORRECAO_CADASTRO`) define se o vínculo de origem é encerrado com histórico ou removido.
+- Recurso inexistente → 404; recurso fora do escopo → 403, sem alterar nenhum vínculo; `motivo` inválido → 400, sem alterar nenhum vínculo.
+- O cônjuge só é validado quando possui vínculo ativo (é quando entra na movimentação).
+
 ## Equipe
 
 - **Leitura da listagem de pessoas para equipe** (`GET /carismas/equipe`): acessível às secretarias com escopo — `SECRETARIA_PAROQUIA` enxerga pessoas com carisma de equipe das suas paróquias; `SECRETARIA_CNC` enxerga pessoas das paróquias dos setores das suas regiões; `ADMIN` enxerga todas. Pessoas sem vínculo ativo são incluídas.

@@ -12,6 +12,9 @@ As pessoas qui nesse sistema guarda dados de particularidades desse sistema
 - Pessoas podem ter mais de um endereço.
 - Podem estar casados ou não.
 
+### Movimentação entre comunidades
+Uma pessoa pode ser movida de uma comunidade para outra (`PATCH /comunidade/:idDestino/pessoa/:pessoaId`), informando o `motivo`: `TRANSFERENCIA` (mudança real de comunidade) encerra o vínculo de origem com `dataSaida`, preservando o histórico; `CORRECAO_CADASTRO` (a pessoa foi cadastrada na comunidade errada) remove o vínculo de origem, sem histórico. Nos dois casos o vínculo com a comunidade de destino é criado ou reativado em `comunidadePessoa`, em uma única operação atômica. Quando a pessoa tem cônjuge em `pessoaCasal` com vínculo ativo, o cônjuge é movido junto, no mesmo motivo (regra `PE-003`), pois casal não se separa. A comunidade de destino pode estar em outra paróquia, desde que esteja no escopo do usuário. A movimentação não altera a etapa: a etapa pertence à comunidade, não à pessoa.
+
 
 ### Pais, Estado, Cidade, Endereço
 Responsavel por guardar dados de endereço de uma pessoa, de uma paroquia, de uma diocese ou arquidiocese.

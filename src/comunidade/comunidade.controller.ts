@@ -21,9 +21,17 @@ import {
   ApiNotAcceptableResponse,
   ApiQuery,
   ApiTags,
+  ApiOkResponse,
+  ApiBadRequestResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import { ComunidadeService } from './comunidade.service.js';
 import { CurrentUser } from 'src/auth/current-user.decorator.js';
+import {
+  MotivoMovimentacao,
+  MoverPessoaDto,
+} from './dto/mover-pessoa.dto.js';
 
 @ApiTags('Comunidade')
 @UseGuards(AuthGuard, RoleGuard)
@@ -64,6 +72,42 @@ export class ComunidadeController {
   })
   removerPessoa(@Param('id') id: string, @Param('pessoaId') pessoaId: string) {
     return this.comunidadeService.removerPessoa(+id, +pessoaId);
+  }
+
+  @Patch(':idDestino/pessoa/:pessoaId')
+  @ApiOkResponse({
+    description: 'Pessoa movida para a comunidade de destino com sucesso.',
+  })
+  @ApiBadRequestResponse({ description: 'Motivo da movimentação inválido.' })
+  @ApiForbiddenResponse({
+    description: 'Usuário sem permissão ou recurso fora do escopo.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Comunidade de destino ou pessoa não encontrada.',
+  })
+  @ApiNotAcceptableResponse({
+    description: 'idDestino ou pessoaId não é um inteiro válido.',
+  })
+  moverPessoa(
+    @Param(
+      'idDestino',
+      new ParseIntPipe({ errorHttpStatusCode: HttpStatus.NOT_ACCEPTABLE }),
+    )
+    idDestino: number,
+    @Param(
+      'pessoaId',
+      new ParseIntPipe({ errorHttpStatusCode: HttpStatus.NOT_ACCEPTABLE }),
+    )
+    pessoaId: number,
+    @Body() moverPessoaDto: MoverPessoaDto,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.comunidadeService.moverPessoa(
+      idDestino,
+      pessoaId,
+      moverPessoaDto?.motivo ?? MotivoMovimentacao.TRANSFERENCIA,
+      userId,
+    );
   }
 
   @Get()

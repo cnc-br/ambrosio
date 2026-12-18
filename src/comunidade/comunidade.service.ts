@@ -15,6 +15,7 @@ import serializeComunidadeResponse, {
   MapaPessoasExternas,
 } from './comunidade.serialize.js';
 import { CreateComunidadeDto } from './dto/create-comunidade.dto.js';
+import { MotivoMovimentacao } from './dto/mover-pessoa.dto.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
 
 @Injectable()
@@ -310,6 +311,119 @@ export class ComunidadeService extends BaseService {
         },
       },
     });
+  }
+
+  /**
+   * Move a pessoa (e o cônjuge vinculado, quando houver) para a comunidade de
+   * destino em uma única operação. O `motivo` define o que acontece com o
+   * vínculo de origem: `TRANSFERENCIA` o encerra com `dataSaida` (preserva o
+   * histórico) e `CORRECAO_CADASTRO` o remove (cadastro feito na comunidade
+   * errada). Ver CO-002/PE-003.
+   */
+  async moverPessoa(
+    idDestino: number,
+    pessoaId: number,
+    motivo: MotivoMovimentacao = MotivoMovimentacao.TRANSFERENCIA,
+    userId?: string,
+  ) {
+    this.validateUpdateAbility('comunidade');
+
+    await this.validarComunidadeDentroDoEscopoDeAtualizacao(idDestino);
+    await this.validarPessoaDentroDoEscopoDeAtualizacao(pessoaId);
+
+    const pessoasAMover = [pessoaId];
+
+    const conjugeId = await this.resolverConjugeId(pessoaId);
+    if (conjugeId !== undefined) {
+      const conjugeVinculado = await this.prisma.comunidadePessoa.findFirst({
+        where: { pessoaId: conjugeId, dataSaida: null },
+        select: { id: true },
+      });
+
+      if (conjugeVinculado) {
+        await this.validarPessoaDentroDoEscopoDeAtualizacao(conjugeId);
+        pessoasAMover.push(conjugeId);
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const id of pessoasAMover) {
+        await this.moverVinculo(tx, idDestino, id, motivo, userId);
+      }
+    });
+
+    return this.findOne(idDestino);
+  }
+
+  /**
+   * Trata os vínculos ativos da pessoa fora do destino conforme o `motivo` e
+   * cria/reativa o vínculo na comunidade de destino. Executado dentro da
+   * transação da movimentação.
+   */
+  private async moverVinculo(
+    tx: Prisma.TransactionClient,
+    idDestino: number,
+    pessoaId: number,
+    motivo: MotivoMovimentacao,
+    userId?: string,
+  ) {
+    const vinculoDeOrigem = {
+      pessoaId,
+      dataSaida: null,
+      comunidadeId: { not: idDestino },
+    };
+
+    if (motivo === MotivoMovimentacao.CORRECAO_CADASTRO) {
+      await tx.comunidadePessoa.deleteMany({ where: vinculoDeOrigem });
+    } else {
+      await tx.comunidadePessoa.updateMany({
+        where: vinculoDeOrigem,
+        data: {
+          dataSaida: new Date(),
+          ...(userId ? { atualizadoPorId: userId } : {}),
+        },
+      });
+    }
+
+    await tx.comunidadePessoa.upsert({
+      where: {
+        comunidadeId_pessoaId: { comunidadeId: idDestino, pessoaId },
+      },
+      create: {
+        comunidadeId: idDestino,
+        pessoaId,
+        dataEntrada: new Date(),
+        cadastradoPorId: userId ?? null,
+        atualizadoPorId: userId ?? null,
+      },
+      update: {
+        dataSaida: null,
+        ...(userId ? { atualizadoPorId: userId } : {}),
+      },
+    });
+  }
+
+  /**
+   * Resolve o id do cônjuge da pessoa em `pessoaCasal`, independentemente de
+   * ela ser o marido ou a mulher.
+   */
+  private async resolverConjugeId(
+    pessoaId: number,
+  ): Promise<number | undefined> {
+    const casal = await this.prisma.pessoaCasal.findFirst({
+      where: {
+        OR: [{ pessoaMaridoId: pessoaId }, { pessoaMulherId: pessoaId }],
+      },
+      select: { pessoaMaridoId: true, pessoaMulherId: true },
+    });
+
+    if (!casal) {
+      return undefined;
+    }
+
+    return casal.pessoaMaridoId === pessoaId
+      ? casal.pessoaMulherId
+      : casal.pessoaMaridoId;
   }
 
   /**

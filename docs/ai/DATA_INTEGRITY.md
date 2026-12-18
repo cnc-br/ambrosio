@@ -140,6 +140,16 @@ Toda `equipe` deve ter ao menos um vínculo em `equipeParoquia`; o banco garante
 - Equipes anteriores à migration permanecem sem vínculo até a primeira edição (sem backfill).
 - Regra de negócio: `BUSINESS_RULES.md` EQ-004; decisão: `DECISIONS.md` D-009.
 
+### DI-014 — Movimentação de pessoa entre comunidades é atômica
+
+`PATCH /comunidade/:idDestino/pessoa/:pessoaId` trata o vínculo ativo de origem conforme o `motivo` e faz `upsert` do vínculo em `comunidadePessoa` no destino, tudo em uma única `$transaction`.
+- `TRANSFERENCIA`: o vínculo ativo de origem é **encerrado** (`dataSaida` preenchida), preservando o histórico.
+- `CORRECAO_CADASTRO`: o vínculo ativo de origem é **removido** (delete), sem histórico, por se tratar de cadastro errado.
+- O `upsert` reativa um vínculo encerrado no destino (`dataSaida = null`), preservando `dataEntrada`; a unique `(comunidadeId, pessoaId)` impede duplicidade.
+- Se qualquer encerramento, remoção ou criação falhar, nenhum vínculo é alterado.
+- O cônjuge só entra na operação quando possui vínculo ativo (DI-001) e é movido no mesmo `motivo`; a validação de escopo cobre a comunidade de destino, a pessoa e o cônjuge.
+- **Definida no change `mover-pessoa-entre-comunidades`**; implementação pendente. Regra de negócio: `BUSINESS_RULES.md` CO-002/PE-003; decisão: `DECISIONS.md` D-011.
+
 ---
 
 ## 6. Operações compostas (atomicidade)
@@ -147,6 +157,7 @@ Toda `equipe` deve ter ao menos um vínculo em `equipeParoquia`; o banco garante
 Regras já especificadas:
 
 - **`POST /pessoa?comunidadeId=N`**: valida comunidade e escopo **antes** de criar a pessoa. Se o vínculo `comunidadePessoa` falhar depois, o cadastro local da pessoa é **desfeito** e o erro propagado (`openspec/specs/pessoa/spec.md`).
+- **`PATCH /comunidade/:idDestino/pessoa/:pessoaId`**: valida comunidade de destino, pessoa e cônjuge **antes** de escrever; trata o vínculo de origem conforme o `motivo` (`TRANSFERENCIA` → `dataSaida`; `CORRECAO_CADASTRO` → delete) e faz `upsert` no destino (pessoa e cônjuge) em uma única `$transaction` (DI-014).
 - **`POST /pessoa` com situação de clero**: cria a pessoa e projeta o registro em `bispo`/`presbitero`. Se a projeção falhar, a pessoa é removida; se o vínculo com a comunidade falhar, a projeção e a pessoa são removidas, nessa ordem (DI-012).
 - **`POST /comunidade`**: cria a comunidade e o registro em `comunidadeHistorico`; se o histórico falhar, a comunidade é removida (compensação em `comunidade.service.ts`).
 - **`POST /equipe` e `PATCH /equipe`**: validam paróquias e pessoas **antes** da escrita e gravam equipe, `equipePessoa` e `equipeParoquia` em uma única `$transaction` (`equipe.repository.ts`). No `PATCH`, o conjunto de paróquias é sincronizado por diferença dentro da transação.
