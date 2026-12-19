@@ -102,6 +102,7 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 - Cada paróquia do payload precisa existir (404) e pertencer a um setor de região vinculada ao usuário (403). `ADMIN` é irrestrito quanto à região, mantida a validação de existência.
 - Editar e excluir exigem que todas as paróquias atuais da equipe estejam nas regiões do usuário: equipe fora do escopo → 403; equipe inexistente → 404. `ADMIN` é irrestrito.
 - As respostas de `POST`, `PATCH`, `GET /equipe` e `GET /equipe/:id` incluem `paroquias`.
+- `GET /equipe` aceita os filtros opcionais `paroquiaId` e `tipoEquipeId` (inteiros positivos): `paroquiaId` filtra pelo vínculo `equipeParoquia` e `tipoEquipeId` pelo tipo da equipe; quando ambos são informados, os critérios são aplicados em conjunto. Valor não numérico, zero ou negativo → 400; filtro válido sem correspondência → 200 com lista vazia; sem filtros, a listagem mantém o comportamento anterior. Os filtros não alteram o escopo de leitura da rota.
 
 **Restrições:**
 - O caminho de escopo regional é `paroquia → setor → região` (`paroquia.setor.regiao.usuarioRegioes`); a diocese não define escopo territorial.

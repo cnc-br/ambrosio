@@ -8,11 +8,11 @@ Define o comportamento das tarefas agendadas de manutenção da API: quando exec
 
 ### Requirement: Agendamento de tarefas de manutenção
 
-O sistema DEVE executar tarefas agendadas de manutenção no fuso `America/Sao_Paulo`, com o agendador inicializado uma única vez na aplicação. A tarefa demonstrativa DEVE executar diariamente às 02:00.
+O sistema DEVE executar tarefas agendadas de manutenção no fuso `America/Sao_Paulo`, com o agendador inicializado uma única vez na aplicação. A tarefa demonstrativa DEVE executar diariamente às 12:00.
 
 #### Scenario: Execução diária da tarefa demonstrativa
 
-- **WHEN** o horário local de `America/Sao_Paulo` atinge 02:00
+- **WHEN** o horário local de `America/Sao_Paulo` atinge 12:00
 - **THEN** a tarefa demonstrativa DEVE ser iniciada
 - **AND** o início e o resultado DEVEM ser registrados no log da aplicação
 

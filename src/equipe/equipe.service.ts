@@ -7,12 +7,14 @@ import {
 import { accessibleBy } from '@casl/prisma';
 import { CreateEquipeDto } from './dto/create-equipe.dto.js';
 import { UpdateEquipeDto } from './dto/update-equipe.dto.js';
+import { FindAllEquipesQueryDto } from './dto/find-all-equipes-query.dto.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import { TipoEquipeService } from 'src/configuracoes/tipo-equipe/tipo-equipe.service.js';
 import { PessoaService } from 'src/pessoa/pessoa.service.js';
 import { Pessoa } from 'neocatecumenal';
 import { EquipeRepository } from './equipe.repository.js';
+import type { FiltrosListagemEquipes } from './equipe.repository.js';
 import {
   EquipeResponse,
   serializeEquipeResponse,
@@ -73,9 +75,20 @@ export class EquipeService extends BaseService {
     return this.serializarEquipeComVinculos(result);
   }
 
-  async findAll(): Promise<EquipeResponse[]> {
+  async findAll(query: FindAllEquipesQueryDto = {}): Promise<EquipeResponse[]> {
     this.validateReadAbility('equipe');
-    const result = await this.equipeRepository.findManyParaListagem();
+
+    const filtros: FiltrosListagemEquipes = {};
+
+    if (query.paroquiaId) {
+      filtros.paroquiaId = +query.paroquiaId;
+    }
+
+    if (query.tipoEquipeId) {
+      filtros.tipoEquipeId = +query.tipoEquipeId;
+    }
+
+    const result = await this.equipeRepository.findManyParaListagem(filtros);
     return serializeEquipeResponseList(result);
   }
 

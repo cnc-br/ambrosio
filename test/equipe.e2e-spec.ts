@@ -19,6 +19,7 @@ describe('EquipeController (e2e)', () => {
   let adminUserId = '';
 
   let tipoEquipeId = 0;
+  let tipoEquipeAlternativoId = 0;
   let paroquia: { id: number; descricao: string };
   let comunidade: { id: number; numeroDaComunidade: number };
 
@@ -79,14 +80,24 @@ describe('EquipeController (e2e)', () => {
   ) =>
     `${paroquia.descricao} - Com. ${comunidade.numeroDaComunidade} - Equipe ${numeroEquipeNaComunidade} - (Responsável: ${nomeResponsavel})`;
 
-  const criarEquipeLegada = async (rotulo: string) => {
+  const criarEquipeLegada = async (
+    rotulo: string,
+    opcoes: { tipoEquipeId?: number; paroquiaId?: number } = {},
+  ) => {
     const criada = await prisma.equipe.create({
       data: {
         descricao: `Equipe legada e2e ${rotulo} ${sufixo}`.slice(0, 200),
-        tipoEquipeId,
+        tipoEquipeId: opcoes.tipoEquipeId ?? tipoEquipeId,
       },
     });
     equipesTeste.push(criada.id);
+
+    if (opcoes.paroquiaId) {
+      await prisma.equipeParoquia.create({
+        data: { equipeId: criada.id, paroquiaId: opcoes.paroquiaId },
+      });
+    }
+
     return criada;
   };
 
@@ -118,6 +129,11 @@ describe('EquipeController (e2e)', () => {
 
     const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
     tipoEquipeId = tipoEquipe.id;
+
+    const tipoEquipeAlternativo = await prisma.tipoEquipe.findFirstOrThrow({
+      where: { id: { not: tipoEquipeId } },
+    });
+    tipoEquipeAlternativoId = tipoEquipeAlternativo.id;
 
     paroquia = await prisma.paroquia.findFirstOrThrow({
       where: { comunidades: { some: {} } },
@@ -456,6 +472,132 @@ describe('EquipeController (e2e)', () => {
     expect(equipe).toHaveProperty('responsavelId', null);
     expect(equipe).toHaveProperty('descricao', criada.descricao);
     expect(equipe).not.toHaveProperty('cadastradoPorId');
+  });
+
+  it(`/${principal} (GET) - 200 | filtra equipes pela paróquia atendida`, async () => {
+    const comParoquia = await criarEquipeLegada('filtro paroquia com', {
+      paroquiaId: paroquia.id,
+    });
+    const semParoquia = await criarEquipeLegada('filtro paroquia sem');
+
+    const response = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .query({ paroquiaId: paroquia.id })
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(response.status).toBe(200);
+    const ids = response.body.data.map((item: { id: number }) => item.id);
+    expect(ids).toContain(comParoquia.id);
+    expect(ids).not.toContain(semParoquia.id);
+
+    const equipe = response.body.data.find(
+      (item: { id: number }) => item.id === comParoquia.id,
+    );
+    expect(equipe.paroquias.map((item: { id: number }) => item.id)).toContain(
+      paroquia.id,
+    );
+  });
+
+  it(`/${principal} (GET) - 200 | filtra equipes pelo tipo de equipe`, async () => {
+    const doTipo = await criarEquipeLegada('filtro tipo alvo', {
+      paroquiaId: paroquia.id,
+    });
+    const outroTipo = await criarEquipeLegada('filtro tipo outro', {
+      tipoEquipeId: tipoEquipeAlternativoId,
+      paroquiaId: paroquia.id,
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .query({ tipoEquipeId })
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(response.status).toBe(200);
+    const ids = response.body.data.map((item: { id: number }) => item.id);
+    expect(ids).toContain(doTipo.id);
+    expect(ids).not.toContain(outroTipo.id);
+    expect(
+      response.body.data.every(
+        (item: { tipoEquipe: { id: number } }) =>
+          item.tipoEquipe.id === tipoEquipeId,
+      ),
+    ).toBe(true);
+  });
+
+  it(`/${principal} (GET) - 200 | combina os filtros de paróquia e tipo de equipe`, async () => {
+    const alvo = await criarEquipeLegada('filtro combinado alvo', {
+      paroquiaId: paroquia.id,
+    });
+    const outroTipo = await criarEquipeLegada('filtro combinado outro tipo', {
+      tipoEquipeId: tipoEquipeAlternativoId,
+      paroquiaId: paroquia.id,
+    });
+    const semVinculo = await criarEquipeLegada('filtro combinado sem vinculo');
+
+    const response = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .query({ paroquiaId: paroquia.id, tipoEquipeId })
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(response.status).toBe(200);
+    const ids = response.body.data.map((item: { id: number }) => item.id);
+    expect(ids).toContain(alvo.id);
+    expect(ids).not.toContain(outroTipo.id);
+    expect(ids).not.toContain(semVinculo.id);
+  });
+
+  it(`/${principal} (GET) - 200 | filtro sem correspondência retorna lista vazia`, async () => {
+    const porParoquia = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .query({ paroquiaId: 999999999 })
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(porParoquia.status).toBe(200);
+    expect(porParoquia.body.data).toEqual([]);
+
+    const porTipo = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .query({ tipoEquipeId: 999999999 })
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+    expect(porTipo.status).toBe(200);
+    expect(porTipo.body.data).toEqual([]);
+  });
+
+  it(`/${principal} (GET) - 400 | rejeita filtros inválidos`, async () => {
+    const filtrosInvalidos = [
+      { paroquiaId: 0 },
+      { paroquiaId: -1 },
+      { paroquiaId: 'abc' },
+      { tipoEquipeId: 0 },
+      { tipoEquipeId: -1 },
+      { tipoEquipeId: 'abc' },
+    ];
+
+    for (const filtro of filtrosInvalidos) {
+      const response = await request(app.getHttpServer())
+        .get(`/${principal}`)
+        .query(filtro)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(response.status).toBe(400);
+      expect(response.body.statusCode).toBe(400);
+    }
+  });
+
+  it(`/${principal} (GET) - 200 | SECRETARIA_PAROQUIA mantém a leitura com filtros`, async () => {
+    const tokenParoquia = await login('secretaria@admin.com');
+    const criada = await criarEquipeLegada('filtro secretaria paroquia', {
+      paroquiaId: paroquia.id,
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/${principal}`)
+      .query({ paroquiaId: paroquia.id, tipoEquipeId })
+      .set('Authorization', `Bearer ${tokenParoquia}`);
+
+    expect(response.status).toBe(200);
+    expect(
+      response.body.data.map((item: { id: number }) => item.id),
+    ).toContain(criada.id);
   });
 
   it(`/${principal}/:id (GET) - 200 | detalhe retorna as paróquias e os novos campos`, async () => {

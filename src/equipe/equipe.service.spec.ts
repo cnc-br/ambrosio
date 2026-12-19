@@ -463,6 +463,39 @@ describe('EquipeService', () => {
       expect(result[0].responsavelId).toBe(2);
     });
 
+    it('findAll repassa os filtros convertidos para número', async () => {
+      const { service, repository } = criarService();
+
+      await service.findAll({
+        paroquiaId: '10',
+        tipoEquipeId: '3',
+      } as never);
+
+      expect(repository.findManyParaListagem).toHaveBeenCalledWith({
+        paroquiaId: 10,
+        tipoEquipeId: 3,
+      });
+    });
+
+    it('findAll sem filtros delega a listagem sem critérios', async () => {
+      const { service, repository } = criarService();
+
+      await service.findAll();
+
+      expect(repository.findManyParaListagem).toHaveBeenCalledWith({});
+    });
+
+    it('findAll valida a permissão de leitura antes de consultar', async () => {
+      const { service, repository } = criarService({
+        role: UserRoleEnum.NAO_IDENTIFICADO,
+      });
+
+      await expect(service.findAll()).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(repository.findManyParaListagem).not.toHaveBeenCalled();
+    });
+
     it('findOne recebe 404 quando a equipe não existe', async () => {
       const repository = repositoryBase();
       repository.findDetalhadoPorId.mockResolvedValue(null);
