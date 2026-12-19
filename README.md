@@ -97,6 +97,9 @@ $ bash ./scripts/start.sh
 Isso é necessário pois a API de pessoas é "externa"
 
 ### production mode
+
+Ambiente esta rodando no EC2 AWS
+
 ```bash
 $ npm run start:prod
 $ npm run migrate:deploy
