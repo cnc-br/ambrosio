@@ -6,11 +6,13 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { EquipeService } from './equipe.service.js';
 import { CreateEquipeDto } from './dto/create-equipe.dto.js';
 import { UpdateEquipeDto } from './dto/update-equipe.dto.js';
+import { FindAllEquipesQueryDto } from './dto/find-all-equipes-query.dto.js';
 import { ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from 'src/auth/auth.guard.js';
 import { RoleGuard } from 'src/auth/role/role.guard.js';
@@ -32,8 +34,8 @@ export class EquipeController {
   }
 
   @Get()
-  findAll() {
-    return this.equipeService.findAll();
+  findAll(@Query() query: FindAllEquipesQueryDto) {
+    return this.equipeService.findAll(query);
   }
 
   @Get(':id')

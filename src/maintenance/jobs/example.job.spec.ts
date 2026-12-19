@@ -31,14 +31,14 @@ describe('ExampleJob', () => {
       .mockImplementation(() => undefined);
   });
 
-  it('está agendado diariamente às 02:00 em America/Sao_Paulo', () => {
+  it('está agendado diariamente às 12:00 em America/Sao_Paulo', () => {
     const options = Reflect.getMetadata(
       'SCHEDULE_CRON_OPTIONS',
       ExampleJob.prototype.execute,
     );
 
     expect(options).toMatchObject({
-      cronTime: '0 0 2 * * *',
+      cronTime: '0 0 12 * * *',
       timeZone: 'America/Sao_Paulo',
     });
   });

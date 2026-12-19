@@ -89,6 +89,42 @@ describe('EquipeRepository', () => {
     });
   });
 
+  it('deve filtrar a listagem pela paróquia atendida', async () => {
+    prismaMock.equipe.findMany.mockResolvedValue([]);
+
+    await repository.findManyParaListagem({ paroquiaId: 10 });
+
+    expect(prismaMock.equipe.findMany).toHaveBeenCalledWith({
+      where: { equipeParoquias: { some: { paroquiaId: 10 } } },
+      include: EQUIPE_DETALHE_INCLUDE,
+    });
+  });
+
+  it('deve filtrar a listagem pelo tipo de equipe', async () => {
+    prismaMock.equipe.findMany.mockResolvedValue([]);
+
+    await repository.findManyParaListagem({ tipoEquipeId: 3 });
+
+    expect(prismaMock.equipe.findMany).toHaveBeenCalledWith({
+      where: { tipoEquipeId: 3 },
+      include: EQUIPE_DETALHE_INCLUDE,
+    });
+  });
+
+  it('deve combinar os filtros de paróquia e tipo de equipe', async () => {
+    prismaMock.equipe.findMany.mockResolvedValue([]);
+
+    await repository.findManyParaListagem({ paroquiaId: 10, tipoEquipeId: 3 });
+
+    expect(prismaMock.equipe.findMany).toHaveBeenCalledWith({
+      where: {
+        equipeParoquias: { some: { paroquiaId: 10 } },
+        tipoEquipeId: 3,
+      },
+      include: EQUIPE_DETALHE_INCLUDE,
+    });
+  });
+
   it('deve buscar o detalhe por id com o include de detalhe', async () => {
     prismaMock.equipe.findUnique.mockResolvedValue({ id: 1 });
 

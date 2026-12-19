@@ -25,6 +25,11 @@ export type CriarEquipeComVinculosInput = {
   paroquias: number[];
 };
 
+export type FiltrosListagemEquipes = {
+  paroquiaId?: number;
+  tipoEquipeId?: number;
+};
+
 export type AtualizarEquipeComVinculosInput = {
   descricao: string;
   numeroEquipeNaComunidade: number;
@@ -39,8 +44,19 @@ export type AtualizarEquipeComVinculosInput = {
 export class EquipeRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findManyParaListagem() {
+  findManyParaListagem(filtros: FiltrosListagemEquipes = {}) {
+    const where: Prisma.equipeWhereInput = {};
+
+    if (filtros.paroquiaId) {
+      where.equipeParoquias = { some: { paroquiaId: filtros.paroquiaId } };
+    }
+
+    if (filtros.tipoEquipeId) {
+      where.tipoEquipeId = filtros.tipoEquipeId;
+    }
+
     return this.prisma.equipe.findMany({
+      ...(Object.keys(where).length > 0 ? { where } : {}),
       include: EQUIPE_DETALHE_INCLUDE,
     });
   }
