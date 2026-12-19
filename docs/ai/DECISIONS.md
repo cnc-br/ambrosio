@@ -83,6 +83,14 @@ O destino é criado/reativado por `upsert`. A comunidade de destino pode estar e
 **Implementação:** change `mover-pessoa-entre-comunidades` — nova rota no `ComunidadeController`, DTO `MoverPessoaDto` (`motivo`), `moverPessoa` no `ComunidadeService` com validações de escopo (destino, pessoa e cônjuge) e `$transaction`.
 **Status:** proposta; implementação no change `mover-pessoa-entre-comunidades`.
 
+## D-012 — Equipe com responsável, número na comunidade e descrição gerada
+
+**Decisão:** toda equipe possui `responsavelId` (pessoa membro da equipe, com vínculo ativo em comunidade e no escopo de atualização do usuário), `numeroEquipeNaComunidade` (inteiro positivo, default 1, sem unicidade imposta) e `descricao` gerada pelo sistema no formato `"{paróquia} - Com. {numeroDaComunidade} - Equipe {numeroEquipeNaComunidade} - (Responsável: {nome do responsável})"`, com até 200 caracteres. A paróquia e a comunidade vêm do vínculo ativo do responsável, não das paróquias atendidas pela equipe. `POST`/`PATCH` exigem o responsável — inclusive para regularizar equipes legadas — e ignoram `descricao` enviada no payload.
+**Motivo:** identificar a equipe dentro da comunidade e eliminar descrições livres inconsistentes, mantendo a possibilidade de a equipe evangelizar mais de uma paróquia.
+**Alternativas descartadas:** tornar `responsavelId` obrigatório no banco (quebraria equipes existentes); truncar descrições acima de 200 caracteres (perda silenciosa de informação); impor unicidade de número por comunidade (regra não solicitada e sem coluna de comunidade na equipe).
+**Implementação:** change `ajustar-dominio-equipe` — migration aditiva (`descricao` `VarChar(200)`, `numeroEquipeNaComunidade` default 1, `responsavelId` `SetNull`), helper de descrição, validações no `EquipeService`, DTOs sem `descricao` e respostas com os novos campos.
+**Status:** implementada; change em `openspec/changes/ajustar-dominio-equipe` (arquivar após revisão).
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.

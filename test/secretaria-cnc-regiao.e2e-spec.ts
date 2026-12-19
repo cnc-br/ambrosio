@@ -15,13 +15,14 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
   let prisma: PrismaService;
 
   const sufixo = Date.now();
+  const equipesTeste: number[] = [];
 
   let tokenCnc = '';
   let cncUserId = '';
 
   let paroquiaPropria: { id: number };
   let paroquiaExterna: { id: number };
-  let comunidadePropria: { id: number };
+  let comunidadePropria: { id: number; numeroDaComunidade: number };
   let comunidadePropria2: { id: number };
   let comunidadeExterna: { id: number };
   let enderecoExternoId = 0;
@@ -310,20 +311,15 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       await prisma.pessoa.deleteMany({ where: { id: { in: pessoaIds } } });
     }
 
-    const equipesTeste = await prisma.equipe.findMany({
-      where: { descricao: { contains: 'CNC' } },
-      select: { id: true },
-    });
     if (equipesTeste.length) {
-      const equipeIds = equipesTeste.map((e) => e.id);
       await prisma.equipePessoa.deleteMany({
-        where: { equipeId: { in: equipeIds } },
+        where: { equipeId: { in: equipesTeste } },
       });
       await prisma.equipeParoquia.deleteMany({
-        where: { equipeId: { in: equipeIds } },
+        where: { equipeId: { in: equipesTeste } },
       });
       await prisma.equipe.deleteMany({
-        where: { id: { in: equipeIds } },
+        where: { id: { in: equipesTeste } },
       });
     }
 
@@ -573,12 +569,20 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: `Equipe CNC região ${sufixo}`,
         tipoEquipeId: tipoEquipe.id,
+        responsavelId: pessoaPropria.id,
         pessoas: [{ id: pessoaPropria.id }],
         paroquias: [paroquiaPropria.id],
       });
 
+    equipesTeste.push(response.body.data.id);
+
     expect(response.status).toBe(201);
     expect(response.body.data).toHaveProperty('id');
+    expect(response.body.data.responsavelId).toBe(pessoaPropria.id);
+    expect(response.body.data.numeroEquipeNaComunidade).toBe(1);
+    expect(response.body.data.descricao).toContain(
+      `Com. ${comunidadePropria.numeroDaComunidade} - Equipe 1`,
+    );
     expect(response.body.data.paroquias).toHaveLength(1);
     expect(response.body.data.paroquias[0].id).toBe(paroquiaPropria.id);
 
@@ -600,6 +604,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: `Equipe CNC outra região pessoa ${sufixo}`,
         tipoEquipeId: tipoEquipe.id,
+        responsavelId: pessoaOutra.id,
         pessoas: [{ id: pessoaOutra.id }],
         paroquias: [paroquiaPropria.id],
       });
@@ -623,7 +628,8 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: `Equipe CNC outra região paróquia ${sufixo}`,
         tipoEquipeId: tipoEquipe.id,
-        pessoas: [],
+        responsavelId: pessoaPropria.id,
+        pessoas: [{ id: pessoaPropria.id }],
         paroquias: [paroquiaExterna.id],
       });
 
@@ -646,7 +652,8 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: `Equipe CNC paróquia inexistente ${sufixo}`,
         tipoEquipeId: tipoEquipe.id,
-        pessoas: [],
+        responsavelId: pessoaPropria.id,
+        pessoas: [{ id: pessoaPropria.id }],
         paroquias: [999999999],
       });
 
@@ -666,6 +673,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
         tipoEquipeId: tipoEquipe.id,
       },
     });
+    equipesTeste.push(equipe.id);
     await prisma.equipeParoquia.create({
       data: { equipeId: equipe.id, paroquiaId: paroquiaExterna.id },
     });
@@ -676,7 +684,8 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: 'Equipe CNC patch outra região alterada',
         tipoEquipeId: tipoEquipe.id,
-        pessoas: [],
+        responsavelId: pessoaPropria.id,
+        pessoas: [{ id: pessoaPropria.id }],
         paroquias: [paroquiaPropria.id],
       });
 
@@ -703,6 +712,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
         tipoEquipeId: tipoEquipe.id,
       },
     });
+    equipesTeste.push(equipe.id);
     await prisma.equipeParoquia.create({
       data: { equipeId: equipe.id, paroquiaId: paroquiaPropria.id },
     });
@@ -713,7 +723,8 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: equipe.descricao,
         tipoEquipeId: tipoEquipe.id,
-        pessoas: [],
+        responsavelId: pessoaPropria.id,
+        pessoas: [{ id: pessoaPropria.id }],
         paroquias: [paroquiaExterna.id],
       });
 
@@ -742,6 +753,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
         tipoEquipeId: tipoEquipe.id,
       },
     });
+    equipesTeste.push(equipe.id);
     await prisma.equipeParoquia.create({
       data: { equipeId: equipe.id, paroquiaId: paroquiaPropria.id },
     });
@@ -752,13 +764,18 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
       .send({
         descricao: equipe.descricao,
         tipoEquipeId: tipoEquipe.id,
-        pessoas: [],
+        responsavelId: pessoaPropria.id,
+        pessoas: [{ id: pessoaPropria.id }],
         paroquias: [outraParoquiaPropria.id],
       });
 
     expect(response.status).toBe(200);
     expect(response.body.data.paroquias).toHaveLength(1);
     expect(response.body.data.paroquias[0].id).toBe(outraParoquiaPropria.id);
+    expect(response.body.data.responsavelId).toBe(pessoaPropria.id);
+    expect(response.body.data.descricao).toContain(
+      `Com. ${comunidadePropria.numeroDaComunidade} - Equipe 1`,
+    );
 
     const vinculos = await prisma.equipeParoquia.findMany({
       where: { equipeId: equipe.id },
@@ -775,6 +792,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
         tipoEquipeId: tipoEquipe.id,
       },
     });
+    equipesTeste.push(equipe.id);
     await prisma.equipeParoquia.create({
       data: { equipeId: equipe.id, paroquiaId: paroquiaExterna.id },
     });
@@ -801,6 +819,7 @@ describe('SecretariaCncEscopoRegiao (e2e)', () => {
         tipoEquipeId: tipoEquipe.id,
       },
     });
+    equipesTeste.push(equipe.id);
     await prisma.equipePessoa.create({
       data: { equipeId: equipe.id, pessoaId: pessoaPropria.id },
     });

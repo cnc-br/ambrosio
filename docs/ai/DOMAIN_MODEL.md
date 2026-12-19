@@ -38,9 +38,11 @@ São cadastros eclesiásticos próprios, separados de `pessoa`, usados principal
 Toda pessoa precisa ter um carisma. Há carisma que casais sempre estarão juntos, por isso a flag casalAndaJunto. Casal não se separa
 
 ### Equipe
-A equipe de catequistas é formada por pessoas (`equipePessoa`) e pertence a um tipo de equipe. Uma equipe atende uma ou mais paróquias por meio de `equipeParoquia`; uma paróquia pode ser atendida por várias equipes.
+A equipe de catequistas é formada por pessoas (`equipePessoa`), pertence a um tipo de equipe e possui um responsável (`responsavelId` → `pessoa`). Uma equipe pode evangelizar uma ou mais paróquias por meio de `equipeParoquia`; uma paróquia pode ser atendida por várias equipes.
 
+- **Identificação e descrição**: cada equipe possui `numeroEquipeNaComunidade` (inteiro positivo, padrão 1) e uma `descricao` gerada pelo sistema no formato `"{paróquia} - Com. {numeroDaComunidade} - Equipe {numeroEquipeNaComunidade} - (Responsável: {nome do responsável})"`, com no máximo 200 caracteres. A paróquia e a comunidade usadas vêm do vínculo ativo do responsável, independentemente das paróquias atendidas pela equipe.
+- **Responsável**: toda equipe deve possuir um responsável. Ele precisa ser uma pessoa existente, estar entre as pessoas da equipe (`equipePessoa`), ter vínculo ativo com comunidade e estar no escopo de atualização do usuário. Equipes legadas podem manter `responsavelId` nulo até a primeira edição, que passa a exigir o responsável.
 - **Autoria e vínculo**: equipe, vínculos de pessoas e vínculos de paróquias são gravados na mesma transação, com autoria do usuário autenticado.
 - **Escopo de gestão**: criar, editar e excluir equipes é restrito a `SECRETARIA_CNC`/`ADMIN`; o `SECRETARIA_CNC` só gerencia equipes cujas paróquias estão nas suas regiões. O caminho de escopo é `paróquia → setor → região`; a diocese não define escopo.
 - **Exclusão**: excluir a equipe remove seus vínculos (`equipePessoa` e `equipeParoquia`); excluir uma paróquia sem comunidades remove os vínculos com equipes, mas continua bloqueada se houver comunidades (DI-011).
-- Regras: `BUSINESS_RULES.md` EQ-003/EQ-004; decisão: `DECISIONS.md` D-008/D-009; integridade: `DATA_INTEGRITY.md` DI-013.
+- Regras: `BUSINESS_RULES.md` EQ-001/EQ-003/EQ-004; decisão: `DECISIONS.md` D-008/D-009; integridade: `DATA_INTEGRITY.md` DI-013.

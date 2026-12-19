@@ -24,6 +24,9 @@ type PrismaMock = {
     findFirst: ReturnType<typeof vi.fn>;
     findUnique: ReturnType<typeof vi.fn>;
   };
+  comunidadePessoa: {
+    findFirst: ReturnType<typeof vi.fn>;
+  };
   $transaction: ReturnType<typeof vi.fn>;
 };
 
@@ -55,6 +58,9 @@ describe('EquipeRepository', () => {
       paroquia: {
         findFirst: vi.fn(),
         findUnique: vi.fn(),
+      },
+      comunidadePessoa: {
+        findFirst: vi.fn(),
       },
       $transaction: vi.fn(),
     };
@@ -146,6 +152,8 @@ describe('EquipeRepository', () => {
     await repository.criarComVinculos(
       {
         descricao: 'Equipe',
+        numeroEquipeNaComunidade: 2,
+        responsavelId: 2,
         tipoEquipeId: 1,
         pessoas: [{ id: 2 }],
         paroquias: [10, 11],
@@ -157,6 +165,8 @@ describe('EquipeRepository', () => {
     expect(prismaMock.equipe.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         descricao: 'Equipe',
+        numeroEquipeNaComunidade: 2,
+        responsavelId: 2,
         tipoEquipeId: 1,
         cadastradoPorId: 'usuario-autor',
         atualizadoPorId: 'usuario-autor',
@@ -170,6 +180,9 @@ describe('EquipeRepository', () => {
         atualizadoPorId: 'usuario-autor',
       }),
     });
+    expect(
+      prismaMock.equipePessoa.upsert.mock.calls[0][0].create.observacao,
+    ).toBe('Equipe/Pessoa de: Equipe');
     expect(prismaMock.equipeParoquia.createMany).toHaveBeenCalledWith({
       data: [
         {
@@ -208,8 +221,10 @@ describe('EquipeRepository', () => {
       1,
       {
         descricao: 'Equipe editada',
+        numeroEquipeNaComunidade: 3,
+        responsavelId: 4,
         tipoEquipeId: 1,
-        pessoas: [],
+        pessoas: [{ id: 2 }],
         paroquias: [11, 12],
       },
       'usuario-editor',
@@ -219,9 +234,14 @@ describe('EquipeRepository', () => {
       where: { id: 1 },
       data: expect.objectContaining({
         descricao: 'Equipe editada',
+        numeroEquipeNaComunidade: 3,
+        responsavelId: 4,
         atualizadoPorId: 'usuario-editor',
       }),
     });
+    expect(
+      prismaMock.equipePessoa.upsert.mock.calls[0][0].create.observacao,
+    ).toBe('Equipe/Pessoa de: Equipe editada');
     expect(prismaMock.equipeParoquia.deleteMany).toHaveBeenCalledWith({
       where: { equipeId: 1, paroquiaId: { in: [10] } },
     });
@@ -249,7 +269,13 @@ describe('EquipeRepository', () => {
 
     await repository.atualizarComVinculos(
       1,
-      { pessoas: [], paroquias: [10] },
+      {
+        descricao: 'Equipe',
+        numeroEquipeNaComunidade: 1,
+        responsavelId: 2,
+        pessoas: [],
+        paroquias: [10],
+      },
       'usuario-editor',
     );
 
@@ -287,6 +313,7 @@ describe('EquipeRepository', () => {
       where: { id: 1 },
       select: {
         id: true,
+        numeroEquipeNaComunidade: true,
         equipeParoquias: { select: { paroquiaId: true } },
       },
     });
@@ -302,6 +329,40 @@ describe('EquipeRepository', () => {
       where: { AND: [{ id: 10 }, escopo] },
       select: { id: true },
     });
+  });
+
+  it('deve buscar a comunidade ativa da pessoa com paróquia e vínculo mais recente', async () => {
+    const comunidadeAtiva = {
+      comunidade: {
+        numeroDaComunidade: 4,
+        paroquia: { id: 10, descricao: 'Paróquia São José' },
+      },
+    };
+    prismaMock.comunidadePessoa.findFirst.mockResolvedValue(comunidadeAtiva);
+
+    const result = await repository.findComunidadeAtivaDaPessoa(2);
+
+    expect(prismaMock.comunidadePessoa.findFirst).toHaveBeenCalledWith({
+      where: { pessoaId: 2, dataSaida: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        comunidade: {
+          select: {
+            numeroDaComunidade: true,
+            paroquia: { select: { id: true, descricao: true } },
+          },
+        },
+      },
+    });
+    expect(result).toEqual(comunidadeAtiva);
+  });
+
+  it('deve retornar null quando a pessoa não tem comunidade ativa', async () => {
+    prismaMock.comunidadePessoa.findFirst.mockResolvedValue(null);
+
+    const result = await repository.findComunidadeAtivaDaPessoa(2);
+
+    expect(result).toBeNull();
   });
 
   it('deve buscar a paróquia por id', async () => {

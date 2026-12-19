@@ -131,14 +131,16 @@ Excluir uma `paroquia` que ainda possui `comunidade` **deve falhar**, preservand
 - **Localização**: o bispo pertence a uma diocese e não tem paróquia própria; a paróquia exibida é derivada do vínculo da pessoa com a comunidade. O presbítero pode ter uma paróquia de trabalho (`paroquiaId`) que pode diferir da paróquia da comunidade onde caminha.
 - `PATCH /pessoa` **não** cria, altera nem remove registros de clero.
 
-### DI-013 — Equipe atende ao menos uma paróquia
+### DI-013 — Equipe possui responsável, número na comunidade e ao menos uma paróquia
 
-Toda `equipe` deve ter ao menos um vínculo em `equipeParoquia`; o banco garante a unicidade do par `(equipeId, paroquiaId)`, mas a obrigatoriedade de ao menos uma paróquia é regra de aplicação (`POST`/`PATCH /equipe`).
+Toda `equipe` deve possuir `responsavelId`, `numeroEquipeNaComunidade` (inteiro positivo, `NOT NULL DEFAULT 1`) e ao menos um vínculo em `equipeParoquia`; o banco garante a unicidade do par `(equipeId, paroquiaId)`, mas a obrigatoriedade de ao menos uma paróquia é regra de aplicação (`POST`/`PATCH /equipe`).
+- `responsavelId` referencia `pessoa` com `onDelete: SetNull`; é nullable apenas para equipes legadas. A obrigatoriedade e a validação (pessoa existente, no escopo, membro da equipe e com vínculo ativo em comunidade) são regras de aplicação em `POST`/`PATCH /equipe`.
+- `descricao` é `VarChar(200)` e gerada pelo sistema a partir da paróquia/comunidade do responsável, do `numeroEquipeNaComunidade` e do nome do responsável; não é recebida no payload.
+- A equipe pode evangelizar uma ou mais paróquias; cada paróquia vinculada deve pertencer a um setor de região do usuário (`SECRETARIA_CNC`); a diocese não define escopo.
 - O conjunto de paróquias é substituído no `PATCH`: vínculos ausentes são removidos, novos são criados e os mantidos preservam autoria/`createdAt`.
-- Cada paróquia vinculada deve pertencer a um setor de região do usuário (`SECRETARIA_CNC`); a diocese não define escopo.
 - Excluir uma paróquia sem comunidades remove os vínculos com equipes (Cascade), sem bloquear a exclusão; com comunidades vale DI-011.
-- Equipes anteriores à migration permanecem sem vínculo até a primeira edição (sem backfill).
-- Regra de negócio: `BUSINESS_RULES.md` EQ-004; decisão: `DECISIONS.md` D-009.
+- Equipes anteriores à migration permanecem sem vínculo até a primeira edição (sem backfill). O número na comunidade recebe o default 1 nas linhas existentes; a descrição legada é preservada até a primeira edição.
+- Regra de negócio: `BUSINESS_RULES.md` EQ-001/EQ-004; decisão: `DECISIONS.md` D-009.
 
 ### DI-014 — Movimentação de pessoa entre comunidades é atômica
 

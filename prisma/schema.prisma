@@ -105,6 +105,7 @@ model pessoa {
   externalId           String             @unique @db.VarChar(36)
   comunidadePessoas    comunidadePessoa[]
   equipePessoas        equipePessoa[]
+  equipesComoResponsavel equipe[]          @relation("EquipeResponsavel")
   passaportes          passaportePessoa[]
   situacaoReligiosa    situacaoReligiosa  @relation(fields: [situacaoReligiosaId], references: [id])
   pessoaCarismas       pessoaCarisma[]
@@ -380,23 +381,27 @@ model tipoEquipe {
 }
 
 model equipe {
-  id               Int               @id @default(autoincrement())
-  descricao        String            @db.VarChar(80)
-  tipoEquipeId     Int
-  observacao       String?           @db.VarChar(255)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @default(now()) @updatedAt
-  comunidadeEtapas comunidadeEtapa[]
-  tipoEquipe       tipoEquipe        @relation(fields: [tipoEquipeId], references: [id])
-  equipePessoas    equipePessoa[]
-  equipeParoquias  equipeParoquia[]
-  cadastradoPorId  String?
-  atualizadoPorId  String?
-  cadastradoPor    user?             @relation("EquipeCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
-  atualizadoPor    user?             @relation("EquipeAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
+  id                       Int               @id @default(autoincrement())
+  descricao                String            @db.VarChar(200)
+  numeroEquipeNaComunidade Int               @default(1)
+  tipoEquipeId             Int
+  observacao               String?           @db.VarChar(255)
+  responsavelId            Int?
+  createdAt                DateTime          @default(now())
+  updatedAt                DateTime          @default(now()) @updatedAt
+  comunidadeEtapas         comunidadeEtapa[]
+  tipoEquipe               tipoEquipe        @relation(fields: [tipoEquipeId], references: [id])
+  responsavel              pessoa?           @relation("EquipeResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  equipePessoas            equipePessoa[]
+  equipeParoquias          equipeParoquia[]
+  cadastradoPorId          String?
+  atualizadoPorId          String?
+  cadastradoPor            user?             @relation("EquipeCadastradoPor", fields: [cadastradoPorId], references: [id], onDelete: SetNull)
+  atualizadoPor            user?             @relation("EquipeAtualizadoPor", fields: [atualizadoPorId], references: [id], onDelete: SetNull)
 
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
+  @@index([responsavelId])
 }
 
 model equipePessoa {

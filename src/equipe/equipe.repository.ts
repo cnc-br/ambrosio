@@ -17,6 +17,8 @@ export const EQUIPE_DETALHE_INCLUDE = {
 
 export type CriarEquipeComVinculosInput = {
   descricao: string;
+  numeroEquipeNaComunidade: number;
+  responsavelId: number;
   tipoEquipeId: number;
   observacao?: string;
   pessoas: { id: number }[];
@@ -24,7 +26,9 @@ export type CriarEquipeComVinculosInput = {
 };
 
 export type AtualizarEquipeComVinculosInput = {
-  descricao?: string;
+  descricao: string;
+  numeroEquipeNaComunidade: number;
+  responsavelId: number;
   tipoEquipeId?: number;
   observacao?: string;
   pessoas: { id: number }[];
@@ -60,8 +64,28 @@ export class EquipeRepository {
       where: { id },
       select: {
         id: true,
+        numeroEquipeNaComunidade: true,
         equipeParoquias: {
           select: { paroquiaId: true },
+        },
+      },
+    });
+  }
+
+  /**
+   * Retorna o vínculo ativo mais recente da pessoa com uma comunidade, com o
+   * número da comunidade e a paróquia usados na descrição da equipe.
+   */
+  findComunidadeAtivaDaPessoa(pessoaId: number) {
+    return this.prisma.comunidadePessoa.findFirst({
+      where: { pessoaId, dataSaida: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        comunidade: {
+          select: {
+            numeroDaComunidade: true,
+            paroquia: { select: { id: true, descricao: true } },
+          },
         },
       },
     });
@@ -115,6 +139,8 @@ export class EquipeRepository {
       const equipe = await tx.equipe.create({
         data: {
           descricao: dados.descricao,
+          numeroEquipeNaComunidade: dados.numeroEquipeNaComunidade,
+          responsavelId: dados.responsavelId,
           tipoEquipeId: dados.tipoEquipeId,
           observacao: dados.observacao,
           cadastradoPorId: userId ?? null,
@@ -148,6 +174,8 @@ export class EquipeRepository {
         where: { id },
         data: {
           descricao: dados.descricao,
+          numeroEquipeNaComunidade: dados.numeroEquipeNaComunidade,
+          responsavelId: dados.responsavelId,
           observacao: dados.observacao,
           tipoEquipeId: dados.tipoEquipeId,
           ...(userId ? { atualizadoPorId: userId } : {}),

@@ -54,7 +54,19 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 - A movimentação não altera a etapa: a pessoa passa a pertencer à etapa atual da comunidade de destino (a etapa pertence à comunidade, não à pessoa).
 
 ## Equipe de Catequista
-### EQ-001 - Formato da equipe de catequista
+### EQ-001 - Formato e identificação da equipe de catequista
+
+**Descrição:** Toda equipe de catequista possui um responsável, um número que a identifica na comunidade e uma descrição gerada pelo sistema; a equipe pode evangelizar uma ou mais paróquias.
+**Regra:**
+- `numeroEquipeNaComunidade` identifica a equipe dentro da comunidade: inteiro positivo, padrão 1, sem unicidade imposta por comunidade.
+- `responsavelId` é obrigatório em `POST /equipe` e `PATCH /equipe/:id`. O responsável precisa existir (404), estar no escopo de atualização do usuário (403), constar em `pessoas` e possuir vínculo ativo com comunidade (400 quando ausente, fora de `pessoas` ou sem comunidade ativa).
+- A `descricao` não é recebida no payload; o sistema gera `"{paróquia} - Com. {numeroDaComunidade} - Equipe {numeroEquipeNaComunidade} - (Responsável: {nome do responsável})"` com a paróquia e a comunidade do vínculo ativo do responsável, limitada a 200 caracteres.
+- Equipes legadas com `responsavelId` nulo passam a exigir o responsável na primeira edição; não há backfill de descrição.
+
+**Restrições:**
+- Descrição gerada acima de 200 caracteres → 400 sem gravar a equipe nem seus vínculos.
+- O responsável precisa ser membro da equipe; responsável fora da lista `pessoas` → 400.
+- A descrição usa a paróquia da comunidade do responsável, mesmo quando a equipe atende outras paróquias.
 
 ### EQ-002 - Listagem de pessoas para equipe com escopo do perfil
 
@@ -74,15 +86,16 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 **Regra:**
 - Criar, editar e excluir equipes: somente `SECRETARIA_CNC` e `ADMIN`. `SECRETARIA_PAROQUIA` não grava equipes (apenas lê).
 - `POST /equipe` e `PATCH /equipe` validam todas as pessoas do payload antes de gravar qualquer vínculo: pessoa fora do escopo → 403; pessoa inexistente → 404.
+- O `responsavelId` também é validado por existência (404) e escopo de atualização (403), além das regras de membership e comunidade ativa de EQ-001.
 - `ADMIN` fica irrestrito.
 
 **Restrições:**
-- Nenhum vínculo `equipePessoa` é gravado se alguma pessoa do payload estiver fora do escopo.
+- Nenhum vínculo `equipePessoa` é gravado se alguma pessoa do payload ou o responsável estiver fora do escopo.
 - `DELETE /equipe/:id` remove a equipe e seus vínculos (`equipePessoa`).
 
 ### EQ-004 - Paróquias atendidas pela equipe
 
-**Descrição:** Toda equipe de catequista deve informar quais paróquias atende. Uma equipe pode atender uma ou mais paróquias e uma paróquia pode ser atendida por várias equipes, por meio da tabela de vínculo `equipeParoquia`.
+**Descrição:** Toda equipe de catequista deve informar quais paróquias evangeliza. Uma equipe pode evangelizar uma ou mais paróquias e uma paróquia pode ser atendida por várias equipes, por meio da tabela de vínculo `equipeParoquia`.
 **Regra:**
 - `POST /equipe` e `PATCH /equipe` exigem `paroquias` com ao menos uma paróquia. Campo ausente, array vazio, id inválido ou paróquia repetida → 400.
 - No `PATCH`, `paroquias` representa o conjunto completo: vínculos de paróquias ausentes são removidos, vínculos novos são criados e os mantidos preservam autoria e `createdAt`.

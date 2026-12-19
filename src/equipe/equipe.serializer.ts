@@ -1,13 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Equipe, Paroquia, Pessoa } from 'neocatecumenal';
 
+export type EquipeResponse = Equipe & {
+  numeroEquipeNaComunidade: number;
+  responsavelId: number | null;
+};
+
 export function serializeEquipeResponse(
   equipe: any,
   pessoas: Pessoa[],
-): Equipe {
+): EquipeResponse {
   return {
     id: equipe.id,
     descricao: equipe.descricao,
+    numeroEquipeNaComunidade: equipe.numeroEquipeNaComunidade,
+    responsavelId: equipe.responsavelId ?? null,
     tipoEquipe: equipe.tipoEquipe,
     pessoas,
     paroquias:
@@ -20,7 +27,7 @@ export function serializeEquipeResponse(
   };
 }
 
-export function serializeEquipeResponseList(equipes: any[]): Equipe[] {
+export function serializeEquipeResponseList(equipes: any[]): EquipeResponse[] {
   return equipes.map((equipe) =>
     serializeEquipeResponse(
       equipe,

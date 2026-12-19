@@ -15,6 +15,8 @@ describe('equipe serializer', () => {
   const equipe = {
     id: 1,
     descricao: 'Equipe',
+    numeroEquipeNaComunidade: 2,
+    responsavelId: 7,
     tipoEquipe,
     observacao: 'observação',
     createdAt: new Date('2026-01-01'),
@@ -31,6 +33,8 @@ describe('equipe serializer', () => {
     expect(result).toMatchObject({
       id: 1,
       descricao: 'Equipe',
+      numeroEquipeNaComunidade: 2,
+      responsavelId: 7,
       tipoEquipe,
       pessoas: [{ id: 2 }],
       paroquias: [paroquia],
@@ -55,5 +59,14 @@ describe('equipe serializer', () => {
     );
 
     expect(result.paroquias).toEqual([]);
+  });
+
+  it('serializa responsavelId nulo em equipe legada', () => {
+    const result = serializeEquipeResponse(
+      { ...equipe, responsavelId: null },
+      [],
+    );
+
+    expect(result.responsavelId).toBeNull();
   });
 });
