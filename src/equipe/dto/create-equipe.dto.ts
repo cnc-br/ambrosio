@@ -18,9 +18,14 @@ class PessoasDaEquipeDto {
 }
 
 export class CreateEquipeDto {
-  @MaxLength(80)
-  @IsString()
-  descricao: string;
+  @IsInt()
+  @IsPositive()
+  responsavelId: number;
+
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  numeroEquipeNaComunidade?: number;
 
   @IsInt()
   @IsPositive()

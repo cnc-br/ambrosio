@@ -11,12 +11,18 @@ import { BaseService } from 'src/commons/base.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import { TipoEquipeService } from 'src/configuracoes/tipo-equipe/tipo-equipe.service.js';
 import { PessoaService } from 'src/pessoa/pessoa.service.js';
-import { Equipe, Pessoa } from 'neocatecumenal';
+import { Pessoa } from 'neocatecumenal';
 import { EquipeRepository } from './equipe.repository.js';
 import {
+  EquipeResponse,
   serializeEquipeResponse,
   serializeEquipeResponseList,
 } from './equipe.serializer.js';
+import {
+  DescricaoEquipeExcedidaError,
+  LIMITE_DESCRICAO_EQUIPE,
+  montarDescricaoEquipe,
+} from './equipe.descricao.js';
 
 @Injectable()
 export class EquipeService extends BaseService {
@@ -34,16 +40,28 @@ export class EquipeService extends BaseService {
 
     // Toda validação de escopo ocorre antes de qualquer escrita: nenhuma equipe
     // ou vínculo é gravado quando uma paróquia ou pessoa está fora do escopo.
+    this.validarResponsavelPertenceAoPayload(
+      createEquipeDto.responsavelId,
+      createEquipeDto.pessoas,
+    );
     await this.validarParoquiasNoEscopo(createEquipeDto.paroquias);
     await this.validarPessoasNoEscopo(createEquipeDto.pessoas);
 
     const tipoEquipe = await this.tipoEquipeService.findOne(
       createEquipeDto.tipoEquipeId,
     );
+    const numeroEquipeNaComunidade =
+      createEquipeDto.numeroEquipeNaComunidade ?? 1;
+    const descricao = await this.montarDescricaoDoResponsavel(
+      createEquipeDto.responsavelId,
+      numeroEquipeNaComunidade,
+    );
 
     const result = await this.equipeRepository.criarComVinculos(
       {
-        descricao: createEquipeDto.descricao,
+        descricao,
+        numeroEquipeNaComunidade,
+        responsavelId: createEquipeDto.responsavelId,
         tipoEquipeId: tipoEquipe.id,
         observacao: createEquipeDto.observacao,
         pessoas: createEquipeDto.pessoas,
@@ -55,13 +73,13 @@ export class EquipeService extends BaseService {
     return this.serializarEquipeComVinculos(result);
   }
 
-  async findAll(): Promise<Equipe[]> {
+  async findAll(): Promise<EquipeResponse[]> {
     this.validateReadAbility('equipe');
     const result = await this.equipeRepository.findManyParaListagem();
     return serializeEquipeResponseList(result);
   }
 
-  async findOne(id: number): Promise<Equipe> {
+  async findOne(id: number): Promise<EquipeResponse> {
     this.validateReadAbility('equipe');
     const result = await this.equipeRepository.findDetalhadoPorId(id);
     if (!result) {
@@ -84,14 +102,28 @@ export class EquipeService extends BaseService {
 
     // A equipe existente precisa estar no escopo antes de qualquer alteração;
     // em seguida validam-se as novas paróquias e pessoas do payload (EQ-003/EQ-004).
-    await this.validarEquipeNoEscopo(id);
+    const equipeAtual = await this.validarEquipeNoEscopo(id);
+    this.validarResponsavelPertenceAoPayload(
+      updateEquipeDto.responsavelId,
+      updateEquipeDto.pessoas,
+    );
     await this.validarParoquiasNoEscopo(updateEquipeDto.paroquias);
     await this.validarPessoasNoEscopo(updateEquipeDto.pessoas);
+
+    const numeroEquipeNaComunidade =
+      updateEquipeDto.numeroEquipeNaComunidade ??
+      equipeAtual.numeroEquipeNaComunidade;
+    const descricao = await this.montarDescricaoDoResponsavel(
+      updateEquipeDto.responsavelId,
+      numeroEquipeNaComunidade,
+    );
 
     const result = await this.equipeRepository.atualizarComVinculos(
       id,
       {
-        descricao: updateEquipeDto.descricao,
+        descricao,
+        numeroEquipeNaComunidade,
+        responsavelId: updateEquipeDto.responsavelId,
         observacao: updateEquipeDto.observacao,
         tipoEquipeId: updateEquipeDto.tipoEquipeId,
         pessoas: updateEquipeDto.pessoas,
@@ -122,6 +154,60 @@ export class EquipeService extends BaseService {
       return result;
     } catch (error) {
       this.logger.error(`Erro ao remover equipe ${id}:`, (error as Error).message);
+      throw error;
+    }
+  }
+
+  /**
+   * O responsável precisa fazer parte das pessoas da equipe (EQ-001); a
+   * checagem acontece antes do escopo para responder 400 quando o vínculo
+   * não existe, independentemente da região da pessoa.
+   */
+  private validarResponsavelPertenceAoPayload(
+    responsavelId: number,
+    pessoas: { id: number }[],
+  ) {
+    if (!pessoas.some((pessoa) => pessoa.id === responsavelId)) {
+      throw new BadRequestException(
+        'O responsável da equipe precisa estar entre as pessoas da equipe.',
+      );
+    }
+  }
+
+  /**
+   * Monta a descrição automática a partir do vínculo ativo do responsável:
+   * paróquia e comunidade do vínculo + número da equipe + nome da pessoa.
+   * Sem vínculo ativo ou com descrição acima de 200 caracteres responde 400.
+   */
+  private async montarDescricaoDoResponsavel(
+    responsavelId: number,
+    numeroEquipeNaComunidade: number,
+  ): Promise<string> {
+    const [responsavel, comunidadeAtiva] = await Promise.all([
+      this.pessoaService.findOne(responsavelId),
+      this.equipeRepository.findComunidadeAtivaDaPessoa(responsavelId),
+    ]);
+
+    if (!comunidadeAtiva) {
+      throw new BadRequestException(
+        'O responsável da equipe precisa ter vínculo ativo com uma comunidade.',
+      );
+    }
+
+    try {
+      return montarDescricaoEquipe({
+        paroquia: comunidadeAtiva.comunidade.paroquia.descricao,
+        numeroDaComunidade:
+          comunidadeAtiva.comunidade.numeroDaComunidade,
+        numeroEquipeNaComunidade,
+        nomeResponsavel: responsavel.nome,
+      });
+    } catch (error) {
+      if (error instanceof DescricaoEquipeExcedidaError) {
+        throw new BadRequestException(
+          `A descrição da equipe não pode exceder ${LIMITE_DESCRICAO_EQUIPE} caracteres.`,
+        );
+      }
       throw error;
     }
   }
@@ -200,7 +286,7 @@ export class EquipeService extends BaseService {
 
   private serializarEquipeComVinculos(
     equipe: Awaited<ReturnType<EquipeRepository['criarComVinculos']>>,
-  ): Equipe {
+  ): EquipeResponse {
     // O vínculo carrega o registro local de `pessoa` (mesmo formato usado na
     // listagem); o detalhe (`findOne`) enriquece com os dados do São Pedro.
     const pessoas = (equipe.equipePessoas?.map((vinculo) => vinculo.pessoa) ??

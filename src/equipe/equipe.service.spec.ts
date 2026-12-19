@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { EquipeService } from './equipe.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
 import { PrismaService } from 'src/prisma.service.js';
@@ -60,7 +64,9 @@ describe('EquipeService', () => {
   describe('helpers', () => {
     const equipeComVinculos = {
       id: 1,
-      descricao: 'Equipe',
+      descricao: 'Paróquia - Com. 1 - Equipe 1 - (Responsável: Maria)',
+      numeroEquipeNaComunidade: 1,
+      responsavelId: 2,
       tipoEquipe: { id: 1, descricao: 'Catequista' },
       observacao: null,
       createdAt: new Date(),
@@ -69,21 +75,31 @@ describe('EquipeService', () => {
       equipeParoquias: [{ paroquia: { id: 10, descricao: 'Paróquia' } }],
     };
 
+    const comunidadeAtiva = {
+      comunidade: {
+        numeroDaComunidade: 1,
+        paroquia: { id: 10, descricao: 'Paróquia' },
+      },
+    };
+
     const repositoryBase = () => ({
       findManyParaListagem: vi.fn().mockResolvedValue([]),
       findDetalhadoPorId: vi.fn().mockResolvedValue(equipeComVinculos),
-      findEquipeComParoquias: vi
-        .fn()
-        .mockResolvedValue({ id: 1, equipeParoquias: [{ paroquiaId: 10 }] }),
+      findEquipeComParoquias: vi.fn().mockResolvedValue({
+        id: 1,
+        numeroEquipeNaComunidade: 1,
+        equipeParoquias: [{ paroquiaId: 10 }],
+      }),
       findParoquiaNoEscopo: vi.fn().mockResolvedValue({ id: 10 }),
       findParoquiaPorId: vi.fn().mockResolvedValue({ id: 10 }),
+      findComunidadeAtivaDaPessoa: vi.fn().mockResolvedValue(comunidadeAtiva),
       criarComVinculos: vi.fn().mockResolvedValue(equipeComVinculos),
       atualizarComVinculos: vi.fn().mockResolvedValue(equipeComVinculos),
       removeComVinculos: vi.fn().mockResolvedValue({ id: 1 }),
     });
 
     const pessoaServiceBase = () => ({
-      findOne: vi.fn().mockResolvedValue({ id: 2 }),
+      findOne: vi.fn().mockResolvedValue({ id: 2, nome: 'Maria' }),
       validarPessoaDentroDoEscopoDeAtualizacao: vi
         .fn()
         .mockResolvedValue({ id: 2 }),
@@ -116,26 +132,35 @@ describe('EquipeService', () => {
       return { service, repository, pessoaService };
     };
 
+    const payloadCreate = () => ({
+      tipoEquipeId: 1,
+      responsavelId: 2,
+      pessoas: [{ id: 2 }],
+      paroquias: [10],
+    });
+
+    const payloadUpdate = () => ({
+      tipoEquipeId: 1,
+      responsavelId: 2,
+      pessoas: [{ id: 2 }],
+      paroquias: [10],
+    });
+
     it('create valida escopo de paróquias/pessoas e delega a escrita ao repositório', async () => {
       const { service, repository, pessoaService } = criarService();
 
-      const result = await service.create(
-        {
-          descricao: 'Equipe',
-          tipoEquipeId: 1,
-          pessoas: [{ id: 2 }],
-          paroquias: [10],
-        },
-        'usuario-autor',
-      );
+      const result = await service.create(payloadCreate(), 'usuario-autor');
 
       expect(repository.findParoquiaNoEscopo).toHaveBeenCalled();
       expect(
         pessoaService.validarPessoaDentroDoEscopoDeAtualizacao,
       ).toHaveBeenCalledWith(2);
+      expect(repository.findComunidadeAtivaDaPessoa).toHaveBeenCalledWith(2);
       expect(repository.criarComVinculos).toHaveBeenCalledWith(
         {
-          descricao: 'Equipe',
+          descricao: 'Paróquia - Com. 1 - Equipe 1 - (Responsável: Maria)',
+          numeroEquipeNaComunidade: 1,
+          responsavelId: 2,
           tipoEquipeId: 1,
           observacao: undefined,
           pessoas: [{ id: 2 }],
@@ -144,6 +169,73 @@ describe('EquipeService', () => {
         'usuario-autor',
       );
       expect(result.paroquias).toEqual([{ id: 10, descricao: 'Paróquia' }]);
+      expect(result.responsavelId).toBe(2);
+    });
+
+    it('create aplica o default 1 quando o número da equipe é omitido', async () => {
+      const { service, repository } = criarService();
+
+      await service.create(payloadCreate(), 'usuario-autor');
+
+      expect(repository.criarComVinculos).toHaveBeenCalledWith(
+        expect.objectContaining({ numeroEquipeNaComunidade: 1 }),
+        'usuario-autor',
+      );
+    });
+
+    it('create usa o número da equipe informado na descrição', async () => {
+      const { service, repository } = criarService();
+
+      await service.create(
+        { ...payloadCreate(), numeroEquipeNaComunidade: 3 },
+        'usuario-autor',
+      );
+
+      expect(repository.criarComVinculos).toHaveBeenCalledWith(
+        expect.objectContaining({
+          numeroEquipeNaComunidade: 3,
+          descricao: 'Paróquia - Com. 1 - Equipe 3 - (Responsável: Maria)',
+        }),
+        'usuario-autor',
+      );
+    });
+
+    it('create recebe 400 e não grava quando o responsável não está em pessoas', async () => {
+      const { service, repository, pessoaService } = criarService();
+
+      await expect(
+        service.create({ ...payloadCreate(), pessoas: [] }, 'usuario-cnc'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(
+        pessoaService.validarPessoaDentroDoEscopoDeAtualizacao,
+      ).not.toHaveBeenCalled();
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('create recebe 400 e não grava quando o responsável não tem comunidade ativa', async () => {
+      const repository = repositoryBase();
+      repository.findComunidadeAtivaDaPessoa.mockResolvedValue(null);
+      const { service } = criarService({ repository });
+
+      await expect(
+        service.create(payloadCreate(), 'usuario-cnc'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('create recebe 400 e não grava quando a descrição excede 200 caracteres', async () => {
+      const pessoaService = pessoaServiceBase();
+      pessoaService.findOne.mockResolvedValue({
+        id: 2,
+        nome: 'R'.repeat(250),
+      });
+      const { service, repository } = criarService({ pessoaService });
+
+      await expect(
+        service.create(payloadCreate(), 'usuario-cnc'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.criarComVinculos).not.toHaveBeenCalled();
     });
 
     it('create recebe 403 e não grava quando paróquia está fora das regiões', async () => {
@@ -154,12 +246,7 @@ describe('EquipeService', () => {
 
       await expect(
         service.create(
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [],
-            paroquias: [99],
-          },
+          { ...payloadCreate(), paroquias: [99] },
           'usuario-cnc',
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
@@ -174,12 +261,7 @@ describe('EquipeService', () => {
 
       await expect(
         service.create(
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [],
-            paroquias: [999],
-          },
+          { ...payloadCreate(), paroquias: [999] },
           'usuario-cnc',
         ),
       ).rejects.toBeInstanceOf(NotFoundException);
@@ -195,15 +277,7 @@ describe('EquipeService', () => {
       const { service } = criarService({ repository, pessoaService });
 
       await expect(
-        service.create(
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [{ id: 2 }],
-            paroquias: [10],
-          },
-          'usuario-cnc',
-        ),
+        service.create(payloadCreate(), 'usuario-cnc'),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(repository.criarComVinculos).not.toHaveBeenCalled();
     });
@@ -211,33 +285,61 @@ describe('EquipeService', () => {
     it('update valida a equipe atual, o payload e delega a escrita', async () => {
       const { service, repository } = criarService();
 
-      await service.update(
-        1,
-        {
-          descricao: 'Equipe editada',
-          tipoEquipeId: 1,
-          pessoas: [{ id: 2 }],
-          paroquias: [10, 11],
-        },
-        'usuario-editor',
-      );
+      await service.update(1, payloadUpdate(), 'usuario-editor');
 
       expect(repository.findEquipeComParoquias).toHaveBeenCalledWith(1);
       expect(repository.atualizarComVinculos).toHaveBeenCalledWith(
         1,
         expect.objectContaining({
-          descricao: 'Equipe editada',
+          descricao: 'Paróquia - Com. 1 - Equipe 1 - (Responsável: Maria)',
+          numeroEquipeNaComunidade: 1,
+          responsavelId: 2,
           pessoas: [{ id: 2 }],
-          paroquias: [10, 11],
+          paroquias: [10],
         }),
         'usuario-editor',
       );
+    });
+
+    it('update usa o número persistido quando o payload não informa o número', async () => {
+      const repository = repositoryBase();
+      repository.findEquipeComParoquias.mockResolvedValue({
+        id: 1,
+        numeroEquipeNaComunidade: 7,
+        equipeParoquias: [{ paroquiaId: 10 }],
+      });
+      const { service } = criarService({ repository });
+
+      await service.update(1, payloadUpdate(), 'usuario-editor');
+
+      expect(repository.atualizarComVinculos).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          numeroEquipeNaComunidade: 7,
+          descricao: 'Paróquia - Com. 1 - Equipe 7 - (Responsável: Maria)',
+        }),
+        'usuario-editor',
+      );
+    });
+
+    it('update recebe 400 quando o responsável não está em pessoas', async () => {
+      const { service, repository } = criarService();
+
+      await expect(
+        service.update(
+          1,
+          { ...payloadUpdate(), pessoas: [] },
+          'usuario-editor',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.atualizarComVinculos).not.toHaveBeenCalled();
     });
 
     it('update recebe 403 quando a equipe atual atende paróquias fora das regiões', async () => {
       const repository = repositoryBase();
       repository.findEquipeComParoquias.mockResolvedValue({
         id: 1,
+        numeroEquipeNaComunidade: 1,
         equipeParoquias: [{ paroquiaId: 99 }],
       });
       repository.findParoquiaNoEscopo.mockResolvedValue(null);
@@ -245,16 +347,7 @@ describe('EquipeService', () => {
       const { service } = criarService({ repository });
 
       await expect(
-        service.update(
-          1,
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [],
-            paroquias: [10],
-          },
-          'usuario-cnc',
-        ),
+        service.update(1, payloadUpdate(), 'usuario-cnc'),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(repository.atualizarComVinculos).not.toHaveBeenCalled();
     });
@@ -265,16 +358,7 @@ describe('EquipeService', () => {
       const { service } = criarService({ repository });
 
       await expect(
-        service.update(
-          99,
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [],
-            paroquias: [10],
-          },
-          'usuario-cnc',
-        ),
+        service.update(99, payloadUpdate(), 'usuario-cnc'),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(repository.atualizarComVinculos).not.toHaveBeenCalled();
     });
@@ -283,20 +367,12 @@ describe('EquipeService', () => {
       const repository = repositoryBase();
       repository.findEquipeComParoquias.mockResolvedValue({
         id: 1,
+        numeroEquipeNaComunidade: 1,
         equipeParoquias: [],
       });
       const { service } = criarService({ repository });
 
-      await service.update(
-        1,
-        {
-          descricao: 'Equipe',
-          tipoEquipeId: 1,
-          pessoas: [],
-          paroquias: [10],
-        },
-        'usuario-cnc',
-      );
+      await service.update(1, payloadUpdate(), 'usuario-cnc');
 
       expect(repository.atualizarComVinculos).toHaveBeenCalled();
     });
@@ -312,12 +388,7 @@ describe('EquipeService', () => {
       await expect(
         service.update(
           1,
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [],
-            paroquias: [10, 99],
-          },
+          { ...payloadUpdate(), paroquias: [10, 99] },
           'usuario-cnc',
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
@@ -337,6 +408,7 @@ describe('EquipeService', () => {
       const repository = repositoryBase();
       repository.findEquipeComParoquias.mockResolvedValue({
         id: 1,
+        numeroEquipeNaComunidade: 1,
         equipeParoquias: [{ paroquiaId: 99 }],
       });
       repository.findParoquiaNoEscopo.mockResolvedValue(null);
@@ -367,15 +439,7 @@ describe('EquipeService', () => {
       });
 
       await expect(
-        service.create(
-          {
-            descricao: 'Equipe',
-            tipoEquipeId: 1,
-            pessoas: [{ id: 2 }],
-            paroquias: [10],
-          },
-          'usuario-secretaria',
-        ),
+        service.create(payloadCreate(), 'usuario-secretaria'),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       expect(repository.findParoquiaNoEscopo).not.toHaveBeenCalled();
@@ -395,6 +459,8 @@ describe('EquipeService', () => {
       expect(result[0].paroquias).toEqual([
         { id: 10, descricao: 'Paróquia' },
       ]);
+      expect(result[0].numeroEquipeNaComunidade).toBe(1);
+      expect(result[0].responsavelId).toBe(2);
     });
 
     it('findOne recebe 404 quando a equipe não existe', async () => {
