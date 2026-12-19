@@ -10,7 +10,7 @@ export class ExampleJob {
 
   constructor(private readonly maintenanceService: MaintenanceService) {}
 
-  @Cron('0 0 2 * * *', { timeZone: 'America/Sao_Paulo' })
+  @Cron('0 0 12 * * *', { timeZone: 'America/Sao_Paulo' })
   async execute(): Promise<void> {
     this.logger.log(`Iniciando job "${EXAMPLE_JOB_NAME}".`);
 
