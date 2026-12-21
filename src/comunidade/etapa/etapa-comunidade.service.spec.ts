@@ -145,5 +145,71 @@ describe('EtapaService', () => {
         data: expect.objectContaining({ atualizadoPorId: 'usuario-editor' }),
       });
     });
+
+    it('create com equipeId grava o histórico na etapa sem alterar a equipe atual da comunidade', async () => {
+      const create = vi.fn().mockResolvedValue({
+        id: 1,
+        comunidadeId: 4,
+        etapaId: 2,
+        equipeId: 7,
+      });
+      const comunidadeUpdate = vi.fn().mockResolvedValue({ id: 4 });
+      const modulo = criarService(
+        { comunidadeEtapa: { create } },
+        { update: comunidadeUpdate },
+      );
+
+      await modulo.create(
+        4,
+        { etapaId: 2, equipeId: 7 } as never,
+        'usuario-autor',
+      );
+
+      expect(create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ equipeId: 7 }),
+      });
+      expect(comunidadeUpdate).toHaveBeenCalledWith(
+        4,
+        { etapaAtualId: 2 },
+        'usuario-autor',
+      );
+      expect(comunidadeUpdate.mock.calls[0][1]).not.toHaveProperty('equipeId');
+    });
+
+    it('update com equipeId registra o histórico sem tocar na comunidade', async () => {
+      const update = vi.fn().mockResolvedValue({ id: 1 });
+      const comunidadeUpdate = vi.fn();
+      const modulo = criarService(
+        { comunidadeEtapa: { update } },
+        { update: comunidadeUpdate },
+      );
+
+      await modulo.update(
+        1,
+        { etapaId: 2, equipeId: 7 } as never,
+        'usuario-editor',
+      );
+
+      expect(update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({ equipeId: 7 }),
+      });
+      expect(comunidadeUpdate).not.toHaveBeenCalled();
+    });
+
+    it('remove etapa sem alterar a equipe atual da comunidade', async () => {
+      const findFirstOrThrow = vi.fn().mockResolvedValue({ id: 1 });
+      const deleteFn = vi.fn().mockResolvedValue({ id: 1 });
+      const comunidadeUpdate = vi.fn();
+      const modulo = criarService(
+        { comunidadeEtapa: { findFirstOrThrow, delete: deleteFn } },
+        { update: comunidadeUpdate },
+      );
+
+      await modulo.remove(4, 1);
+
+      expect(deleteFn).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(comunidadeUpdate).not.toHaveBeenCalled();
+    });
   });
 });

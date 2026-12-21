@@ -4,7 +4,6 @@ import { UpdateComunidadeDto } from './dto/update-comunidade.dto.js';
 import { BaseService } from 'src/commons/base.service.js';
 import { PrismaService } from 'src/prisma.service.js';
 import { CaslAbilityService } from 'src/casl/casl-ability/casl-ability.service.js';
-import { Comunidade } from 'neocatecumenal';
 import { Prisma } from 'src/prisma/generated-client.js';
 import { HistoricoService } from './historico/historico.service.js';
 import {
@@ -12,11 +11,13 @@ import {
   PESSOA_CARISMA_INCLUDE,
 } from 'src/prisma/includes.js';
 import serializeComunidadeResponse, {
+  ComunidadeResponse,
   MapaPessoasExternas,
 } from './comunidade.serialize.js';
 import { CreateComunidadeDto } from './dto/create-comunidade.dto.js';
 import { MotivoMovimentacao } from './dto/mover-pessoa.dto.js';
 import { SaoPedroPessoaService } from 'src/external/sao-pedro/sao-pedro-pessoa.service.js';
+import { EQUIPE_DETALHE_INCLUDE } from 'src/equipe/equipe.repository.js';
 
 @Injectable()
 export class ComunidadeService extends BaseService {
@@ -55,11 +56,16 @@ export class ComunidadeService extends BaseService {
       );
     }
 
+    if (createComunidadeDto.equipeId != null) {
+      await this.validarEquipeExiste(createComunidadeDto.equipeId);
+    }
+
     const comunidade = await this.prisma.comunidade.create({
       data: {
         numeroDaComunidade: createComunidadeDto.numeroDaComunidade,
         quantidadeMembros: createComunidadeDto.quantidadeMembros,
         paroquiaId: paroquia.id,
+        equipeId: createComunidadeDto.equipeId ?? null,
         observacao: createComunidadeDto.observacao,
         cadastradoPorId: userId ?? null,
         atualizadoPorId: userId ?? null,
@@ -109,6 +115,7 @@ export class ComunidadeService extends BaseService {
           },
         },
         etapa: true,
+        equipe: { include: EQUIPE_DETALHE_INCLUDE },
         comunidadeEtapas: {
           include: {
             etapa: true,
@@ -134,12 +141,13 @@ export class ComunidadeService extends BaseService {
     return vinculos.map((vinculo) => vinculo.comunidadeId);
   }
 
-  async findOne(id: number): Promise<Comunidade> {
+  async findOne(id: number): Promise<ComunidadeResponse> {
     this.validateReadAbility('comunidade');
     const comunidade = await this.prisma.comunidade.findFirstOrThrow({
       where: { id },
       include: {
         etapa: true,
+        equipe: { include: EQUIPE_DETALHE_INCLUDE },
         comunidadeEtapas: {
           include: {
             etapa: true,
@@ -245,21 +253,43 @@ export class ComunidadeService extends BaseService {
 
     await this.validarComunidadeDentroDoEscopoDeAtualizacao(id);
 
+    if (
+      updateComunidadeDto.equipeId !== undefined &&
+      updateComunidadeDto.equipeId !== null
+    ) {
+      await this.validarEquipeExiste(updateComunidadeDto.equipeId);
+    }
+
     await this.historicoService.create({
       comunidadeId: id,
       numeroComunidade: updateComunidadeDto.numeroDaComunidade,
       descricao: `Comunidade com ${updateComunidadeDto.quantidadeMembros} membros.`,
     }, userId);
 
-    return this.prisma.comunidade.update({
+    await this.prisma.comunidade.update({
       where: { id },
       data: {
         numeroDaComunidade: updateComunidadeDto.numeroDaComunidade,
         quantidadeMembros: updateComunidadeDto.quantidadeMembros,
         observacao: updateComunidadeDto.observacao,
         etapaAtualId: updateComunidadeDto.etapaAtualId,
+        ...(updateComunidadeDto.equipeId !== undefined
+          ? { equipeId: updateComunidadeDto.equipeId }
+          : {}),
         ...(userId ? { atualizadoPorId: userId } : {}),
       },
+    });
+
+    return this.findOne(id);
+  }
+
+  /**
+   * Valida que a equipe informada como equipe que leva a comunidade existe.
+   * A ausência responde 404 antes de qualquer escrita (CO-003).
+   */
+  private async validarEquipeExiste(equipeId: number) {
+    await this.prisma.equipe.findUniqueOrThrow({
+      where: { id: equipeId },
     });
   }
 

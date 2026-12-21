@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UserRoleEnum } from 'neocatecumenal';
 import { PrismaService } from 'src/prisma.service.js';
 import { ParoquiaService } from 'src/paroquia/paroquia.service.js';
@@ -433,6 +433,7 @@ describe('ComunidadeService', () => {
           findExternalPessoaByUuid: vi.fn(),
         } as unknown as SaoPedroPessoaService,
       );
+      vi.spyOn(scopedService, 'findOne').mockResolvedValue({ id: 1 } as never);
 
       await scopedService.update(
         1,
@@ -760,6 +761,205 @@ describe('ComunidadeService', () => {
         serviceMov.moverPessoa(9, 2, MotivoMovimentacao.TRANSFERENCIA),
       ).rejects.toThrow('falha no banco');
       expect(transaction).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('equipe que leva a comunidade', () => {
+    const criarCaslService = () => {
+      const caslAbilityService = new CaslAbilityService();
+      caslAbilityService.createForUser({
+        id: 'usuario-equipe',
+        role: UserRoleEnum.ADMIN,
+      } as unknown as Parameters<CaslAbilityService['createForUser']>[0]);
+      return caslAbilityService;
+    };
+
+    const montarCreate = () => {
+      const paroquiaFindFirst = vi.fn().mockResolvedValue({ id: 1 });
+      const comunidadeCreate = vi.fn().mockResolvedValue({
+        id: 1,
+        numeroDaComunidade: 10,
+        quantidadeMembros: 5,
+      });
+      const equipeFindUniqueOrThrow = vi.fn().mockResolvedValue({ id: 7 });
+      const historicoCreate = vi.fn().mockResolvedValue({ id: 1 });
+      const prismaMock = {
+        paroquia: { findFirst: paroquiaFindFirst },
+        comunidade: { create: comunidadeCreate },
+        equipe: { findUniqueOrThrow: equipeFindUniqueOrThrow },
+      } as unknown as PrismaService;
+      const scopedService = new ComunidadeService(
+        prismaMock,
+        { create: historicoCreate } as unknown as HistoricoService,
+        criarCaslService(),
+        {
+          findExternalPessoaByUuid: vi.fn(),
+        } as unknown as SaoPedroPessoaService,
+      );
+      vi.spyOn(scopedService, 'findOne').mockResolvedValue({
+        id: 1,
+      } as never);
+      return {
+        scopedService,
+        comunidadeCreate,
+        equipeFindUniqueOrThrow,
+      };
+    };
+
+    const montarUpdate = () => {
+      const comunidadeFindFirst = vi.fn().mockResolvedValue({ id: 1 });
+      const comunidadeUpdate = vi.fn().mockResolvedValue({ id: 1 });
+      const equipeFindUniqueOrThrow = vi.fn().mockResolvedValue({ id: 7 });
+      const historicoCreate = vi.fn().mockResolvedValue({ id: 1 });
+      const prismaMock = {
+        comunidade: {
+          findFirst: comunidadeFindFirst,
+          update: comunidadeUpdate,
+        },
+        equipe: { findUniqueOrThrow: equipeFindUniqueOrThrow },
+      } as unknown as PrismaService;
+      const scopedService = new ComunidadeService(
+        prismaMock,
+        { create: historicoCreate } as unknown as HistoricoService,
+        criarCaslService(),
+        {
+          findExternalPessoaByUuid: vi.fn(),
+        } as unknown as SaoPedroPessoaService,
+      );
+      vi.spyOn(scopedService, 'findOne').mockResolvedValue({
+        id: 1,
+      } as never);
+      return {
+        scopedService,
+        comunidadeUpdate,
+        equipeFindUniqueOrThrow,
+        historicoCreate,
+      };
+    };
+
+    it('create valida a equipe e grava o equipeId informado', async () => {
+      const { scopedService, comunidadeCreate, equipeFindUniqueOrThrow } =
+        montarCreate();
+
+      await scopedService.create(
+        {
+          numeroDaComunidade: 10,
+          quantidadeMembros: 5,
+          paroquiaId: 1,
+          equipeId: 7,
+        },
+        'usuario-equipe',
+      );
+
+      expect(equipeFindUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: 7 },
+      });
+      expect(comunidadeCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ equipeId: 7 }),
+      });
+    });
+
+    it('create sem equipeId grava null e não consulta equipe', async () => {
+      const { scopedService, comunidadeCreate, equipeFindUniqueOrThrow } =
+        montarCreate();
+
+      await scopedService.create(
+        {
+          numeroDaComunidade: 10,
+          quantidadeMembros: 5,
+          paroquiaId: 1,
+        },
+        'usuario-equipe',
+      );
+
+      expect(equipeFindUniqueOrThrow).not.toHaveBeenCalled();
+      expect(comunidadeCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ equipeId: null }),
+      });
+    });
+
+    it('create com equipe inexistente responde 404 sem criar a comunidade', async () => {
+      const { scopedService, comunidadeCreate, equipeFindUniqueOrThrow } =
+        montarCreate();
+      equipeFindUniqueOrThrow.mockRejectedValue(
+        new NotFoundException(`O registro de 'Equipe' não foi encontrado.`),
+      );
+
+      await expect(
+        scopedService.create(
+          {
+            numeroDaComunidade: 10,
+            quantidadeMembros: 5,
+            paroquiaId: 1,
+            equipeId: 999,
+          },
+          'usuario-equipe',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(comunidadeCreate).not.toHaveBeenCalled();
+    });
+
+    it('update valida a equipe e grava o novo equipeId', async () => {
+      const { scopedService, comunidadeUpdate, equipeFindUniqueOrThrow } =
+        montarUpdate();
+
+      await scopedService.update(
+        1,
+        { quantidadeMembros: 6, equipeId: 7 },
+        'usuario-equipe',
+      );
+
+      expect(equipeFindUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: 7 },
+      });
+      expect(comunidadeUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({ equipeId: 7 }),
+      });
+    });
+
+    it('update com equipeId null limpa a equipe sem consultar a equipe', async () => {
+      const { scopedService, comunidadeUpdate, equipeFindUniqueOrThrow } =
+        montarUpdate();
+
+      await scopedService.update(1, { equipeId: null }, 'usuario-equipe');
+
+      expect(equipeFindUniqueOrThrow).not.toHaveBeenCalled();
+      expect(comunidadeUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({ equipeId: null }),
+      });
+    });
+
+    it('update sem equipeId preserva o valor atual', async () => {
+      const { scopedService, comunidadeUpdate, equipeFindUniqueOrThrow } =
+        montarUpdate();
+
+      await scopedService.update(1, { quantidadeMembros: 6 }, 'usuario-equipe');
+
+      expect(equipeFindUniqueOrThrow).not.toHaveBeenCalled();
+      expect(comunidadeUpdate).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.not.objectContaining({ equipeId: expect.anything() }),
+      });
+    });
+
+    it('update com equipe inexistente responde 404 sem alterar a comunidade', async () => {
+      const {
+        scopedService,
+        comunidadeUpdate,
+        equipeFindUniqueOrThrow,
+        historicoCreate,
+      } = montarUpdate();
+      equipeFindUniqueOrThrow.mockRejectedValue(
+        new NotFoundException(`O registro de 'Equipe' não foi encontrado.`),
+      );
+
+      await expect(
+        scopedService.update(1, { equipeId: 999 }, 'usuario-equipe'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(historicoCreate).not.toHaveBeenCalled();
+      expect(comunidadeUpdate).not.toHaveBeenCalled();
     });
   });
 });

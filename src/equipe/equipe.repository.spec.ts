@@ -27,6 +27,9 @@ type PrismaMock = {
   comunidadePessoa: {
     findFirst: ReturnType<typeof vi.fn>;
   };
+  comunidade: {
+    count: ReturnType<typeof vi.fn>;
+  };
   $transaction: ReturnType<typeof vi.fn>;
 };
 
@@ -61,6 +64,9 @@ describe('EquipeRepository', () => {
       },
       comunidadePessoa: {
         findFirst: vi.fn(),
+      },
+      comunidade: {
+        count: vi.fn(),
       },
       $transaction: vi.fn(),
     };
@@ -410,5 +416,16 @@ describe('EquipeRepository', () => {
       where: { id: 10 },
       select: { id: true },
     });
+  });
+
+  it('conta comunidades vinculadas à equipe como equipe atual', async () => {
+    prismaMock.comunidade.count.mockResolvedValue(2);
+
+    const result = await repository.contarComunidadesVinculadas(7);
+
+    expect(prismaMock.comunidade.count).toHaveBeenCalledWith({
+      where: { equipeId: 7 },
+    });
+    expect(result).toBe(2);
   });
 });

@@ -176,6 +176,10 @@ describe('EquipeController (e2e)', () => {
 
   afterAll(async () => {
     if (equipesTeste.length) {
+      await prisma.comunidade.updateMany({
+        where: { equipeId: { in: equipesTeste } },
+        data: { equipeId: null },
+      });
       await prisma.equipePessoa.deleteMany({
         where: { equipeId: { in: equipesTeste } },
       });
@@ -692,5 +696,78 @@ describe('EquipeController (e2e)', () => {
       .set('Authorization', `Bearer ${tokenAdmin}`);
 
     expect(response.status).toBe(404);
+  });
+
+  it(`/${principal}/:id (DELETE) - 409 | não exclui equipe vinculada a comunidade e preserva vínculos`, async () => {
+    const criada = await criarEquipeLegada('vinculada comunidade');
+    await prisma.equipePessoa.create({
+      data: { equipeId: criada.id, pessoaId: responsavel.id },
+    });
+    await prisma.equipeParoquia.create({
+      data: { equipeId: criada.id, paroquiaId: paroquia.id },
+    });
+    await prisma.comunidade.update({
+      where: { id: comunidade.id },
+      data: { equipeId: criada.id },
+    });
+
+    try {
+      const response = await request(app.getHttpServer())
+        .delete(`/${principal}/${criada.id}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(response.status).toBe(409);
+      expect(response.body.error).toBe('Conflict');
+      expect(response.body.statusCode).toBe(409);
+      expect(response.body.message).toBe(
+        'Não é possível excluir a equipe: existem comunidades vinculadas.',
+      );
+
+      const equipe = await prisma.equipe.findUnique({
+        where: { id: criada.id },
+      });
+      expect(equipe).not.toBeNull();
+      expect(
+        await prisma.equipePessoa.count({ where: { equipeId: criada.id } }),
+      ).toBe(1);
+      expect(
+        await prisma.equipeParoquia.count({ where: { equipeId: criada.id } }),
+      ).toBe(1);
+      const comunidadeAtual = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidade.id },
+      });
+      expect(comunidadeAtual.equipeId).toBe(criada.id);
+    } finally {
+      await prisma.comunidade.update({
+        where: { id: comunidade.id },
+        data: { equipeId: null },
+      });
+    }
+  });
+
+  it(`/${principal}/:id (DELETE) - 200 | após limpar equipeId da comunidade a equipe pode ser excluída`, async () => {
+    const criada = await criarEquipeLegada('desvinculada comunidade');
+    await prisma.comunidade.update({
+      where: { id: comunidade.id },
+      data: { equipeId: criada.id },
+    });
+
+    const patch = await request(app.getHttpServer())
+      .patch(`/comunidade/${comunidade.id}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ equipeId: null });
+
+    expect(patch.status).toBe(200);
+    expect(patch.body.data.equipeQueLevaComunidade).toBeNull();
+
+    const response = await request(app.getHttpServer())
+      .delete(`/${principal}/${criada.id}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+    expect(response.status).toBe(200);
+    const removida = await prisma.equipe.findUnique({
+      where: { id: criada.id },
+    });
+    expect(removida).toBeNull();
   });
 });

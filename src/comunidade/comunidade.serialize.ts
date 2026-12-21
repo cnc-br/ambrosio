@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Comunidade } from 'neocatecumenal';
+import {
+  EquipeResponse,
+  serializeEquipeResponse,
+} from 'src/equipe/equipe.serializer.js';
 
 export interface PessoaExternaResolvida {
   id: number;
@@ -9,23 +13,42 @@ export interface PessoaExternaResolvida {
 
 export type MapaPessoasExternas = Map<string, PessoaExternaResolvida>;
 
+export type ComunidadeResponse = Omit<
+  Comunidade,
+  'equipeQueLevaComunidade'
+> & {
+  equipeQueLevaComunidade: EquipeResponse | null;
+};
+
 /**
  * Serializa a comunidade no contrato `Comunidade` de `neocatecumenal`.
  * Quando `comunidade.comunidadePessoas` está presente (preenchido pelo include
  * do `findOne`), monta também o atributo `carismas`, agregando as pessoas da
  * comunidade por carisma e usando `mapaPessoasExternas` (externalId → dados
  * externos) para resolver `nome`/`conjuge`.
+ *
+ * `equipeQueLevaComunidade` reflete a equipe atual persistida em
+ * `comunidade.equipeId` e é serializada no mesmo contrato de `/equipe`;
+ * quando a comunidade não tem equipe, retorna `null`.
  */
 export default function serializeComunidadeResponse(
   comunidade: any,
   mapaPessoasExternas?: MapaPessoasExternas,
-): Comunidade {
+): ComunidadeResponse {
   return {
     id: comunidade.id,
     numeroDaComunidade: comunidade.numeroDaComunidade,
     quantidadeMembros: comunidade.quantidadeMembros,
     observacao: comunidade.observacao,
     etapaAtual: comunidade.etapa,
+    equipeQueLevaComunidade: comunidade.equipe
+      ? serializeEquipeResponse(
+          comunidade.equipe,
+          comunidade.equipe.equipePessoas?.map(
+            (vinculo: any) => vinculo.pessoa,
+          ) ?? [],
+        )
+      : null,
     comunidadeEtapas: comunidade.comunidadeEtapas.map((etapa) => ({
       id: etapa.id,
       etapaId: etapa.etapaId,

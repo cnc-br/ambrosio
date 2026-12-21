@@ -53,6 +53,20 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 - O cônjuge vinculado é movido junto, no mesmo motivo (`PE-003`).
 - A movimentação não altera a etapa: a pessoa passa a pertencer à etapa atual da comunidade de destino (a etapa pertence à comunidade, não à pessoa).
 
+### CO-003 - Equipe que leva a comunidade
+
+**Descrição:** No Caminho Neocatecumenal, "catequistas" tem dois significados distintos: os catequistas eleitos pela própria comunidade (carisma vinculado, a partir do 2º Escrutínio) e a **equipe de catequistas que evangeliza e leva a comunidade**, normalmente formada por pessoas de fora dela. A equipe que leva a comunidade fica registrada em `comunidade.equipeId`.
+**Regra:**
+- `comunidade.equipeId` é um inteiro opcional (FK para `equipe`, `onDelete: Restrict`) que representa a **equipe atual** que leva a comunidade; é a única fonte dessa informação e é exposto na API como `equipeQueLevaComunidade` (objeto `Equipe` serializado ou `null`).
+- `comunidadeEtapa.equipeId` permanece opcional, mas registra apenas o histórico da equipe que conduziu aquela etapa; não define nem altera `comunidade.equipeId`.
+- A equipe que leva a comunidade normalmente não é composta por pessoas da comunidade; não confundir com os catequistas eleitos por ela (carismas vinculados).
+
+**Restrições:**
+- `POST /comunidade` sem `equipeId` grava `null`; com `equipeId` válido persiste o identificador. `PATCH /comunidade/:id` sem `equipeId` preserva o valor atual, `null` limpa e inteiro positivo troca a equipe.
+- `equipeId` inválido (não inteiro, zero ou negativo) → 400; equipe inexistente → 404, sem gravar a comunidade.
+- `POST /comunidade`, `PATCH /comunidade/:id`, `GET /comunidade` e `GET /comunidade/:id` expõem `equipeQueLevaComunidade` conforme a equipe atual persistida.
+- Operações de `comunidadeEtapa` (criar, editar, remover), com ou sem `equipeId`, não alteram `comunidade.equipeId`.
+
 ## Equipe de Catequista
 ### EQ-001 - Formato e identificação da equipe de catequista
 
@@ -82,16 +96,18 @@ Concluindo: a comunidade 3 automaticamente precisa virar comunidade 2 e comunida
 
 ### EQ-003 - Gestão restrita da equipe e escopo das pessoas na gravação
 
-**Descrição:** Criar, editar e excluir equipes é restrito a `SECRETARIA_CNC` e `ADMIN`. Toda pessoa incluída em uma equipe (`POST /equipe` e `PATCH /equipe`) precisa estar dentro do escopo territorial do usuário.
+**Descrição:** Criar, editar e excluir equipes é restrito a `SECRETARIA_CNC` e `ADMIN`. Toda pessoa incluída em uma equipe (`POST /equipe` e `PATCH /equipe`) precisa estar dentro do escopo territorial do usuário. Excluir uma equipe vinculada como equipe atual de alguma comunidade é bloqueado com `409 Conflict`.
 **Regra:**
 - Criar, editar e excluir equipes: somente `SECRETARIA_CNC` e `ADMIN`. `SECRETARIA_PAROQUIA` não grava equipes (apenas lê).
 - `POST /equipe` e `PATCH /equipe` validam todas as pessoas do payload antes de gravar qualquer vínculo: pessoa fora do escopo → 403; pessoa inexistente → 404.
 - O `responsavelId` também é validado por existência (404) e escopo de atualização (403), além das regras de membership e comunidade ativa de EQ-001.
+- `DELETE /equipe/:id` remove a equipe e seus vínculos (`equipePessoa` e `equipeParoquia`), exceto quando alguma comunidade tem essa equipe como equipe atual (`comunidade.equipeId`): nesse caso responde `409 Conflict` sem remover a equipe nem seus vínculos (`onDelete: Restrict`, ver `DI-015`).
 - `ADMIN` fica irrestrito.
 
 **Restrições:**
 - Nenhum vínculo `equipePessoa` é gravado se alguma pessoa do payload ou o responsável estiver fora do escopo.
-- `DELETE /equipe/:id` remove a equipe e seus vínculos (`equipePessoa`).
+- `DELETE /equipe/:id` bloqueado por comunidade vinculada não remove a equipe, `equipePessoa` nem `equipeParoquia`.
+- Após `PATCH /comunidade/:id` com `equipeId: null` ou outra equipe, a equipe anterior deixa de estar vinculada e pode ser excluída (200).
 
 ### EQ-004 - Paróquias atendidas pela equipe
 

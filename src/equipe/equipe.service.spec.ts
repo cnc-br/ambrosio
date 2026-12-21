@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -93,6 +94,7 @@ describe('EquipeService', () => {
       findParoquiaNoEscopo: vi.fn().mockResolvedValue({ id: 10 }),
       findParoquiaPorId: vi.fn().mockResolvedValue({ id: 10 }),
       findComunidadeAtivaDaPessoa: vi.fn().mockResolvedValue(comunidadeAtiva),
+      contarComunidadesVinculadas: vi.fn().mockResolvedValue(0),
       criarComVinculos: vi.fn().mockResolvedValue(equipeComVinculos),
       atualizarComVinculos: vi.fn().mockResolvedValue(equipeComVinculos),
       removeComVinculos: vi.fn().mockResolvedValue({ id: 1 }),
@@ -430,6 +432,38 @@ describe('EquipeService', () => {
         NotFoundException,
       );
       expect(repository.removeComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('remove recebe 409 sem remover quando a equipe é a equipe atual de uma comunidade', async () => {
+      const repository = repositoryBase();
+      repository.contarComunidadesVinculadas.mockResolvedValue(1);
+      const { service } = criarService({ repository });
+
+      await expect(service.remove(1)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(repository.contarComunidadesVinculadas).toHaveBeenCalledWith(1);
+      expect(repository.removeComVinculos).not.toHaveBeenCalled();
+    });
+
+    it('remove converte P2003 em 409 quando há comunidade vinculada em corrida', async () => {
+      const repository = repositoryBase();
+      repository.removeComVinculos.mockRejectedValue({ code: 'P2003' });
+      const { service } = criarService({ repository });
+
+      await expect(service.remove(1)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('remove exclui equipe e vínculos quando não há comunidade vinculada', async () => {
+      const repository = repositoryBase();
+      repository.contarComunidadesVinculadas.mockResolvedValue(0);
+      const { service } = criarService({ repository });
+
+      await service.remove(1);
+
+      expect(repository.removeComVinculos).toHaveBeenCalledWith(1);
     });
 
     it('SECRETARIA_PAROQUIA recebe 403 antes de validar ou gravar', async () => {

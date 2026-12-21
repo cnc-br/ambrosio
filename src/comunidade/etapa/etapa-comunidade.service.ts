@@ -43,6 +43,9 @@ export class EtapaComunidadeService extends BaseService {
     this.validateCreateAbility('etapa');
     this.logger.log(`Creating etapa for comunidade ${comunidadeId}`);
 
+    // `equipeId` aqui é o histórico da equipe que conduziu a etapa; a equipe
+    // atual da comunidade vive em `comunidade.equipeId` e não é alterada por
+    // operações de etapa (CO-003).
     const etapa = await this.prisma.comunidadeEtapa.create({
       data: {
         comunidadeId,
@@ -97,6 +100,8 @@ export class EtapaComunidadeService extends BaseService {
   async update(id: number, dto: UpdateEtapaDto, userId?: string) {
     this.validateUpdateAbility('etapa');
 
+    // `equipeId` em comunidadeEtapa é apenas histórico da equipe que conduziu a
+    // etapa; editar a etapa não altera a equipe atual da comunidade.
     return this.prisma.comunidadeEtapa.update({
       where: { id },
       data: {

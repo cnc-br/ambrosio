@@ -107,6 +107,14 @@ export class EquipeRepository {
     });
   }
 
+  /**
+   * Conta comunidades que têm a equipe como equipe atual (`comunidade.equipeId`).
+   * Enquanto houver vínculo, a equipe não pode ser excluída (CO-003/EQ-003).
+   */
+  contarComunidadesVinculadas(equipeId: number) {
+    return this.prisma.comunidade.count({ where: { equipeId } });
+  }
+
   findParoquiaNoEscopo(
     paroquiaId: number,
     escopo: Prisma.paroquiaWhereInput,

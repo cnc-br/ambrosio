@@ -309,3 +309,83 @@ describe('serializeComunidadeResponse - carismas', () => {
     expect(result.carismas).toEqual([]);
   });
 });
+
+describe('serializeComunidadeResponse - equipeQueLevaComunidade', () => {
+  const comunidadeBase = {
+    id: 1,
+    numeroDaComunidade: 1,
+    quantidadeMembros: 10,
+    observacao: null,
+    etapa: null,
+    comunidadeEtapas: [],
+    paroquia: {
+      id: 1,
+      descricao: 'Paróquia Teste',
+      endereco: null,
+      diocese: {
+        id: 1,
+        descricao: 'Diocese',
+        tipoDioceseId: 1,
+        tipoDiocese: { id: 1, descricao: 'Arquidiocese' },
+        endereco: null,
+      },
+    },
+  };
+
+  it('retorna null quando a comunidade não possui equipe atual', () => {
+    const result = serializeComunidadeResponse({
+      ...comunidadeBase,
+      equipe: null,
+    });
+
+    expect(result.equipeQueLevaComunidade).toBeNull();
+  });
+
+  it('serializa a equipe atual no mesmo contrato de serializeEquipeResponse', () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2026-02-01T00:00:00.000Z');
+    const pessoa = {
+      id: 10,
+      externalId: 'uuid-catequista',
+      nome: 'Catequista',
+    };
+    const tipoEquipe = { id: 2, descricao: 'Catequistas' };
+    const paroquia = { id: 1, descricao: 'Paróquia Teste' };
+
+    const result = serializeComunidadeResponse({
+      ...comunidadeBase,
+      equipe: {
+        id: 7,
+        descricao: 'Paróquia Teste - Com. 1 - Equipe 2',
+        numeroEquipeNaComunidade: 2,
+        responsavelId: 10,
+        tipoEquipeId: tipoEquipe.id,
+        tipoEquipe,
+        observacao: 'Equipe que leva a comunidade',
+        createdAt,
+        updatedAt,
+        equipePessoas: [{ pessoa }],
+        equipeParoquias: [{ paroquia }],
+      },
+    });
+
+    expect(result.equipeQueLevaComunidade).toEqual({
+      id: 7,
+      descricao: 'Paróquia Teste - Com. 1 - Equipe 2',
+      numeroEquipeNaComunidade: 2,
+      responsavelId: 10,
+      tipoEquipe,
+      pessoas: [pessoa],
+      paroquias: [paroquia],
+      observacao: 'Equipe que leva a comunidade',
+      createdAt,
+      updatedAt,
+    });
+  });
+
+  it('retorna null quando a equipe atual não foi carregada no retorno', () => {
+    const result = serializeComunidadeResponse(comunidadeBase);
+
+    expect(result.equipeQueLevaComunidade).toBeNull();
+  });
+});

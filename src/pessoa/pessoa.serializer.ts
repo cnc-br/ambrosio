@@ -72,6 +72,7 @@ function handleComunidade(comunidade: any): Comunidade | null {
     id: comunidade.comunidadeId,
     numeroDaComunidade: comunidade.comunidade.numeroDaComunidade,
     etapaAtual: comunidade.etapaAtualId,
+    equipeQueLevaComunidade: comunidade.comunidade.equipe ?? null,
     quantidadeMembros: comunidade.comunidade.quantidadeMembros,
     observacao: comunidade.comunidade.observacao,
     paroquia: {

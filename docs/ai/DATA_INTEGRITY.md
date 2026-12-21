@@ -43,10 +43,12 @@ Comportamento de exclusão definido no schema:
 | `onDelete: Cascade` | `comunidade` (→ `paroquia`), `comunidadeEtapa` (→ `comunidade`, `etapa`), `comunidadePessoa` (→ `comunidade`, `pessoa`), `comunidadeHistorico` (→ `comunidade`) | Excluir `paroquia` remove suas comunidades e, em cascata, vínculos/histórico/etapas |
 | `onDelete: Cascade` | `usuarioParoquia`, `usuarioRegiao` | Excluir `user`/`paroquia`/`regiao` remove os vínculos de escopo |
 | `onDelete: SetNull` | FKs de auditoria (`cadastradoPor`, `atualizadoPor`) | Excluir `user` mantém o registro e zera a autoria |
-| `onDelete: SetNull` | `bispo.pessoa/diocese`, `presbitero.pessoa/paroquia` | Excluir pessoa, diocese ou paróquia mantém o registro de clero sem o vínculo |
-| **Padrão (`Restrict`)** | `estado.pais`, `cidade.estado`, `endereco.cidade`, `diocese.endereco`, `diocese.tipoDiocese`, `paroquia.diocese/endereco/setor`, `localidade.*`, `setor.regiao`, `regiao.macroRegiao`, `pessoa.situacaoReligiosa`, `comunidade.etapaAtual`, `comunidadeEtapa.equipe`, `user.pessoa` | Exclusão do pai é **bloqueada** enquanto houver filhos |
+| `onDelete: SetNull` | `bispo.pessoa/diocese`, `presbitero.pessoa/paroquia`, `comunidadeEtapa.equipe` | Excluir pessoa, diocese, paróquia ou equipe mantém o registro de clero/etapa sem o vínculo (a equipe histórica da etapa é opcional) |
+| **Padrão (`Restrict`)** | `estado.pais`, `cidade.estado`, `endereco.cidade`, `diocese.endereco`, `diocese.tipoDiocese`, `paroquia.diocese/endereco/setor`, `localidade.*`, `setor.regiao`, `regiao.macroRegiao`, `pessoa.situacaoReligiosa`, `comunidade.etapaAtual`, `comunidade.equipe`, `user.pessoa` | Exclusão do pai é **bloqueada** enquanto houver filhos |
 
 > **Regra de exclusão de paróquia (DI-011)**: excluir uma `paroquia` que ainda possui comunidades **é bloqueado**, sem cascatear. Implementado com `onDelete: Restrict` em `comunidade.paroquia` e `DELETE /paroquia/:id` respondendo `409 Conflict` (migration `20261207001314_restringir_exclusao_paroquia_com_comunidade`). Ver §5, DI-011.
+
+> **Regra de exclusão de equipe (DI-015)**: excluir uma `equipe` que é a equipe atual (`comunidade.equipeId`) de alguma comunidade **é bloqueado**, sem remover a equipe nem seus vínculos. Implementado com `onDelete: Restrict` em `comunidade.equipe` e `DELETE /equipe/:id` respondendo `409 Conflict`. Ver §5, DI-015.
 
 ---
 
@@ -111,7 +113,7 @@ Quando o carisma tem `casalAndaJunto = true`, o casal é tratado como **um únic
 - **Decisão (D-F03)**: informar um CPF que só existe no São Pedro deve retornar os dados preenchidos — melhoria futura, sem change aberto.
 
 ### DI-009 — Etapa atual e histórico
-`comunidade.etapaAtualId` é opcional; o histórico de etapas fica em `comunidadeEtapa`. `etapa.parteEtapa` (`PRE_CATECUMENATO`, `CATECUMENATO`, `ELEICAO`) classifica a etapa.
+`comunidade.etapaAtualId` é opcional; o histórico de etapas fica em `comunidadeEtapa`. `etapa.parteEtapa` (`PRE_CATECUMENATO`, `CATECUMENATO`, `ELEICAO`) classifica a etapa. `comunidadeEtapa.equipeId` é apenas o histórico opcional da equipe que conduziu a etapa e não define a equipe atual de `comunidade` (ver DI-015).
 - **Decisão (D-004)**: `etapaAtualId` deve ser sempre a última etapa cadastrada em `comunidadeEtapa`.
 
 ### DI-010 — Aviso expira por data
@@ -151,6 +153,14 @@ Toda `equipe` deve possuir `responsavelId`, `numeroEquipeNaComunidade` (inteiro 
 - Se qualquer encerramento, remoção ou criação falhar, nenhum vínculo é alterado.
 - O cônjuge só entra na operação quando possui vínculo ativo (DI-001) e é movido no mesmo `motivo`; a validação de escopo cobre a comunidade de destino, a pessoa e o cônjuge.
 - **Definida no change `mover-pessoa-entre-comunidades`**; implementação pendente. Regra de negócio: `BUSINESS_RULES.md` CO-002/PE-003; decisão: `DECISIONS.md` D-011.
+
+### DI-015 — Equipe atual da comunidade e bloqueio de exclusão de equipe
+
+`comunidade.equipeId` (inteiro opcional, FK para `equipe` com `onDelete: Restrict` e índice) representa a **equipe que leva a comunidade** — a equipe atual. É a única fonte da equipe atual e exposta na API como `equipeQueLevaComunidade` (objeto `Equipe` serializado ou `null`).
+- `comunidadeEtapa.equipeId` permanece opcional e é somente o **histórico** da equipe que conduziu cada etapa; criar, editar ou remover uma etapa não altera `comunidade.equipeId`.
+- **Exclusão de equipe vinculada**: enquanto houver comunidade com `comunidade.equipeId` apontando para uma equipe, excluir essa equipe é bloqueado. `DELETE /equipe/:id` responde `409 Conflict` (`Não é possível excluir a equipe: existem comunidades vinculadas.`) sem remover a equipe nem seus vínculos em `equipePessoa`/`equipeParoquia`; a FK `onDelete: Restrict` também bloqueia a operação no banco, e o erro `P2003` é convertido no mesmo 409. Limpar ou trocar `comunidade.equipeId` libera a exclusão.
+- **Integridade na escrita**: `POST /comunidade` e `PATCH /comunidade/:id` validam que a equipe informada existe (404) antes de gravar; `PATCH` sem `equipeId` preserva o valor e `equipeId: null` limpa a equipe.
+- **Definida no change `equipe-que-leva-comunidade`**; regra de negócio: `BUSINESS_RULES.md` CO-003/EQ-003; decisão: `DECISIONS.md` D-013.
 
 ---
 

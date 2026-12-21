@@ -28,6 +28,11 @@ export class CreateComunidadeDto {
   paroquiaId: number;
 
   @IsOptional()
+  @IsInt()
+  @IsPositive()
+  equipeId?: number | null;
+
+  @IsOptional()
   @MaxLength(250)
   @IsString()
   observacao?: string;
