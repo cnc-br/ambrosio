@@ -4,6 +4,8 @@ Vocabulário e conceitos da Igreja
 ## Comunidade
 Consultar docs/ai/GLOSSARY/COMUNIDADE.md
 
+**Equipe que leva a comunidade**: equipe atual de catequistas que evangeliza e acompanha a comunidade, registrada em `comunidade.equipeId` e exposta na API como `equipeQueLevaComunidade` (objeto `Equipe` ou `null`). É diferente dos catequistas eleitos pela própria comunidade (carismas vinculados): em geral a equipe que leva a comunidade não é formada por membros dela. O campo `comunidadeEtapa.equipeId` registra apenas o histórico da equipe que conduziu cada etapa e não altera a equipe atual.
+
 ## Etapa
 São etapas da caminhada. 
 Quando um catecumeno chega na igreja, ele começa pela etapa inicial PRE_CATECUMENATO e vai subindo de etapa conforme a caminhada dentro da comunidade.
@@ -20,8 +22,9 @@ Pessoas podem ter carismas.
 
 ## Equipe
 
-**Catequista**: A equipe de catequistas são as pessoas que são responsáveis pela evangelização da comunidade. 
-São os catequistas de uma comunidade. Esses catequistas podem ser eleitos dentro da comunidade. Cada comunidade elege seus catequistas quando chegam na etapa do 2º Escrutinio. Catequistas de comunidades mais velhas pode catequisar para formar novas comunidades.
+**Catequista**: A palavra tem dois significados distintos no Caminho Neocatecumenal:
+- **Catequistas eleitos pela comunidade**: pessoas que a própria comunidade elege (carismas vinculados, a partir do 2º Escrutínio) para garantir o caminhar da comunidade em comunhão com a equipe de catequistas.
+- **Equipe de catequistas que leva a comunidade**: equipe externa responsável por evangelizar e acompanhar a comunidade, normalmente formada por pessoas de fora dela. Fica registrada como equipe atual da comunidade em `comunidade.equipeId` (API: `equipeQueLevaComunidade`). Uma equipe também pode conduzir uma etapa específica, registrada como histórico opcional em `comunidadeEtapa.equipeId`, sem alterar a equipe atual. Enquanto uma equipe for a equipe atual de alguma comunidade, sua exclusão é bloqueada com `409 Conflict`.
 
 **Responsável da equipe**: toda equipe deve possuir um responsável, que é uma pessoa membro da equipe com vínculo ativo em comunidade. O responsável é obrigatório em novos cadastros e em toda edição e precisa estar no escopo de atualização do usuário.
 

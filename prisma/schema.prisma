@@ -390,6 +390,7 @@ model equipe {
   createdAt                DateTime          @default(now())
   updatedAt                DateTime          @default(now()) @updatedAt
   comunidadeEtapas         comunidadeEtapa[]
+  comunidades              comunidade[]       @relation("ComunidadeEquipe")
   tipoEquipe               tipoEquipe        @relation(fields: [tipoEquipeId], references: [id])
   responsavel              pessoa?           @relation("EquipeResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
   equipePessoas            equipePessoa[]
@@ -644,7 +645,9 @@ model comunidade {
   observacao           String?               @db.VarChar(250)
   paroquiaId           Int
   etapaAtualId         Int?
+  equipeId             Int?
   etapa                etapa?                @relation(fields: [etapaAtualId], references: [id])
+  equipe               equipe?               @relation("ComunidadeEquipe", fields: [equipeId], references: [id], onDelete: Restrict)
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @default(now()) @updatedAt
   paroquia             paroquia              @relation(fields: [paroquiaId], references: [id], onDelete: Restrict)
@@ -659,6 +662,7 @@ model comunidade {
   @@unique([numeroDaComunidade, paroquiaId])
   @@index([cadastradoPorId])
   @@index([atualizadoPorId])
+  @@index([equipeId])
 }
 
 model comunidadeEtapa {

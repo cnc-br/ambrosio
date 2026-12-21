@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -25,6 +26,9 @@ import {
   LIMITE_DESCRICAO_EQUIPE,
   montarDescricaoEquipe,
 } from './equipe.descricao.js';
+
+const MENSAGEM_EQUIPE_COM_COMUNIDADES =
+  'Não é possível excluir a equipe: existem comunidades vinculadas.';
 
 @Injectable()
 export class EquipeService extends BaseService {
@@ -157,6 +161,13 @@ export class EquipeService extends BaseService {
 
     await this.validarEquipeNoEscopo(id);
 
+    const comunidadesVinculadas =
+      await this.equipeRepository.contarComunidadesVinculadas(id);
+
+    if (comunidadesVinculadas > 0) {
+      throw new ConflictException(MENSAGEM_EQUIPE_COM_COMUNIDADES);
+    }
+
     try {
       // Remove os vínculos antes da equipe (mesmo padrão do CarismaService);
       // o `onDelete: Cascade` de equipePessoa/equipeParoquia também garante a
@@ -166,6 +177,10 @@ export class EquipeService extends BaseService {
       this.logger.log(`Equipe ID ${id} removida com sucesso`);
       return result;
     } catch (error) {
+      if ((error as { code?: string })?.code === 'P2003') {
+        throw new ConflictException(MENSAGEM_EQUIPE_COM_COMUNIDADES);
+      }
+
       this.logger.error(`Erro ao remover equipe ${id}:`, (error as Error).message);
       throw error;
     }

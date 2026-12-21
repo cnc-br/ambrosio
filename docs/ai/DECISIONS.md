@@ -91,6 +91,14 @@ O destino é criado/reativado por `upsert`. A comunidade de destino pode estar e
 **Implementação:** change `ajustar-dominio-equipe` — migration aditiva (`descricao` `VarChar(200)`, `numeroEquipeNaComunidade` default 1, `responsavelId` `SetNull`), helper de descrição, validações no `EquipeService`, DTOs sem `descricao` e respostas com os novos campos.
 **Status:** implementada; change em `openspec/changes/ajustar-dominio-equipe` (arquivar após revisão).
 
+## D-013 — Equipe que leva a comunidade separada do histórico de etapas
+
+**Decisão:** registrar a equipe atual que leva a comunidade em `comunidade.equipeId` (inteiro opcional, FK para `equipe` com `onDelete: Restrict` e índice), exposta na API como `equipeQueLevaComunidade` (objeto `Equipe` serializado ou `null`). `comunidadeEtapa.equipeId` permanece opcional, mas passa a significar somente o histórico da equipe que conduziu aquela etapa, sem definir nem alterar `comunidade.equipeId`. `DELETE /equipe/:id` responde `409 Conflict` quando a equipe é a equipe atual de alguma comunidade, sem remover a equipe nem seus vínculos; a FK `onDelete: Restrict` garante a regra no banco e `P2003` é convertido no mesmo 409.
+**Motivo:** no Caminho Neocatecumenal, os catequistas eleitos pela própria comunidade (carismas vinculados, a partir do 2º Escrutínio) são diferentes da equipe que evangeliza e leva a comunidade, normalmente formada por pessoas de fora dela. O único vínculo existente (`comunidadeEtapa.equipeId`) misturava histórico de etapas com a equipe atual, tornando impossível saber quem leva a comunidade hoje.
+**Alternativas descartadas:** (a) derivar a equipe atual da última `comunidadeEtapa.equipeId` — confunde histórico com estado atual e deixa a comunidade sem equipe quando a última etapa não informa equipe; (b) fazer backfill de `comunidade.equipeId` a partir de `comunidadeEtapa` — não há certeza de que a equipe registrada na última etapa seja a atual, então a migração apenas adiciona a coluna nullable; (c) validar automaticamente que nenhum membro da equipe pertence à comunidade — a regra é geral e documentada, mas a validação ficaria fora do escopo por poder bloquear equipes legítimas em casos de exceção.
+**Implementação:** change `equipe-que-leva-comunidade` — migration aditiva `adicionar_equipe_comunidade`, DTO `equipeId`, validação de existência e semântica de omissão/`null` em `ComunidadeService`, `equipeQueLevaComunidade` em `serializeComunidadeResponse` reutilizando `serializeEquipeResponse`, e bloqueio 409 em `EquipeService.remove` via `EquipeRepository.contarComunidadesVinculadas`.
+**Status:** implementada; change em `openspec/changes/equipe-que-leva-comunidade` (arquivar após revisão).
+
 ## Decisões futuras (ainda sem change)
 
 - **D-F01 — Unir e renumerar comunidades (CO-001).** A regra existe em `BUSINESS_RULES.md`, mas não há implementação. Criar change próprio quando priorizado.

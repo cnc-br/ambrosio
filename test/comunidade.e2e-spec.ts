@@ -574,4 +574,371 @@ describe('ComunidadeController (e2e)', () => {
       await prisma.comunidadeEtapa.delete({ where: { id: etapaCriada.id } });
     });
   });
+
+  describe('equipe que leva a comunidade', () => {
+    let equipeId = 0;
+    let outraEquipeId = 0;
+    let comunidadeComEquipeId = 0;
+    let comunidadeSemEquipeId = 0;
+    const comunidadesCriadas: number[] = [];
+    const equipesCriadas: number[] = [];
+    const etapasCriadas: number[] = [];
+
+    const proximoNumeroLivre = async (paroquiaId: number) => {
+      const numerosUsados = await prisma.comunidade.findMany({
+        where: { paroquiaId },
+        select: { numeroDaComunidade: true },
+      });
+      return Array.from({ length: 200 }, (_, i) => i + 1).find(
+        (n) => !numerosUsados.some((c) => c.numeroDaComunidade === n),
+      );
+    };
+
+    beforeAll(async () => {
+      const tipoEquipe = await prisma.tipoEquipe.findFirstOrThrow();
+      const sufixo = Date.now();
+      const equipe = await prisma.equipe.create({
+        data: {
+          descricao: `Equipe atual e2e ${sufixo}`,
+          tipoEquipeId: tipoEquipe.id,
+          numeroEquipeNaComunidade: 1,
+        },
+      });
+      const outraEquipe = await prisma.equipe.create({
+        data: {
+          descricao: `Outra equipe e2e ${sufixo}`,
+          tipoEquipeId: tipoEquipe.id,
+          numeroEquipeNaComunidade: 2,
+        },
+      });
+      equipeId = equipe.id;
+      outraEquipeId = outraEquipe.id;
+      equipesCriadas.push(equipe.id, outraEquipe.id);
+    });
+
+    afterAll(async () => {
+      await prisma.comunidade.updateMany({
+        where: { equipeId: { in: equipesCriadas } },
+        data: { equipeId: null },
+      });
+      if (etapasCriadas.length) {
+        await prisma.comunidadeEtapa.deleteMany({
+          where: { id: { in: etapasCriadas } },
+        });
+      }
+      if (comunidadesCriadas.length) {
+        await prisma.comunidade.deleteMany({
+          where: { id: { in: comunidadesCriadas } },
+        });
+      }
+      if (equipesCriadas.length) {
+        await prisma.equipe.deleteMany({ where: { id: { in: equipesCriadas } } });
+      }
+    });
+
+    it(`/${principal} (POST) - 201 | cadastra comunidade com equipe atual e expõe equipeQueLevaComunidade`, async () => {
+      const numero = await proximoNumeroLivre(paroquiaDoUsuario);
+      const response = await request(app.getHttpServer())
+        .post(`/${principal}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({
+          numeroDaComunidade: numero,
+          quantidadeMembros: 10,
+          paroquiaId: paroquiaDoUsuario,
+          equipeId,
+        });
+
+      expect(response.status).toBe(201);
+      comunidadeComEquipeId = response.body.data.id;
+      comunidadesCriadas.push(comunidadeComEquipeId);
+      expect(response.body.data.equipeQueLevaComunidade).toMatchObject({
+        id: equipeId,
+      });
+      expect(response.body.data).not.toHaveProperty('cadastradoPorId');
+      expect(response.body.data).not.toHaveProperty('atualizadoPorId');
+
+      const persistida = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(persistida.equipeId).toBe(equipeId);
+    });
+
+    it(`/${principal} (POST) - 201 | cadastra comunidade sem equipe com equipeQueLevaComunidade nulo`, async () => {
+      const numero = await proximoNumeroLivre(paroquiaDoUsuario);
+      const response = await request(app.getHttpServer())
+        .post(`/${principal}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({
+          numeroDaComunidade: numero,
+          quantidadeMembros: 10,
+          paroquiaId: paroquiaDoUsuario,
+        });
+
+      expect(response.status).toBe(201);
+      comunidadeSemEquipeId = response.body.data.id;
+      comunidadesCriadas.push(comunidadeSemEquipeId);
+      expect(response.body.data.equipeQueLevaComunidade).toBeNull();
+
+      const persistida = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeSemEquipeId },
+      });
+      expect(persistida.equipeId).toBeNull();
+    });
+
+    it(`/${principal} (POST) - 404 | não cadastra comunidade com equipe inexistente`, async () => {
+      const numero = await proximoNumeroLivre(paroquiaDoUsuario);
+      const response = await request(app.getHttpServer())
+        .post(`/${principal}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({
+          numeroDaComunidade: numero,
+          quantidadeMembros: 10,
+          paroquiaId: paroquiaDoUsuario,
+          equipeId: 999999999,
+        });
+
+      expect(response.status).toBe(404);
+      const criada = await prisma.comunidade.findFirst({
+        where: { numeroDaComunidade: numero, paroquiaId: paroquiaDoUsuario },
+      });
+      expect(criada).toBeNull();
+    });
+
+    it.each([0, -1, 1.5, 'abc'])(
+      `/${principal} (POST) - 400 | rejeita equipeId inválido (%s)`,
+      async (valor) => {
+        const numero = await proximoNumeroLivre(paroquiaDoUsuario);
+        const response = await request(app.getHttpServer())
+          .post(`/${principal}`)
+          .set('Authorization', `Bearer ${tokenAdmin}`)
+          .send({
+            numeroDaComunidade: numero,
+            quantidadeMembros: 10,
+            paroquiaId: paroquiaDoUsuario,
+            equipeId: valor,
+          });
+
+        expect(response.status).toBe(400);
+      },
+    );
+
+    it(`/${principal}/:id (GET) - 200 | detalhe expõe a equipe serializada no contrato de /equipe`, async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/${principal}/${comunidadeComEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.equipeQueLevaComunidade).toMatchObject({
+        id: equipeId,
+        tipoEquipe: { id: expect.any(Number), descricao: expect.any(String) },
+        pessoas: [],
+        paroquias: [],
+      });
+      expect(response.body.data.equipeQueLevaComunidade).toHaveProperty(
+        'createdAt',
+      );
+      expect(response.body.data.equipeQueLevaComunidade).toHaveProperty(
+        'updatedAt',
+      );
+      expect(response.body.data.equipeQueLevaComunidade).toHaveProperty(
+        'descricao',
+      );
+    });
+
+    it(`/${principal}/:id (GET) - 200 | detalhe de comunidade sem equipe expõe equipeQueLevaComunidade nulo`, async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/${principal}/${comunidadeSemEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.equipeQueLevaComunidade).toBeNull();
+    });
+
+    it(`/${principal} (GET) - 200 | listagem expõe equipeQueLevaComunidade em todas as comunidades`, async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/${principal}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(response.status).toBe(200);
+      for (const comunidade of response.body.data) {
+        expect(comunidade).toHaveProperty('equipeQueLevaComunidade');
+      }
+      const comEquipe = response.body.data.find(
+        (c: { id: number }) => c.id === comunidadeComEquipeId,
+      );
+      expect(comEquipe.equipeQueLevaComunidade).toMatchObject({ id: equipeId });
+      const semEquipe = response.body.data.find(
+        (c: { id: number }) => c.id === comunidadeSemEquipeId,
+      );
+      expect(semEquipe.equipeQueLevaComunidade).toBeNull();
+    });
+
+    it(`/${principal}/:id (PATCH) - 200 | troca a equipe atual e retorna equipeQueLevaComunidade`, async () => {
+      const response = await request(app.getHttpServer())
+        .patch(`/${principal}/${comunidadeSemEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ equipeId: outraEquipeId });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.equipeQueLevaComunidade).toMatchObject({
+        id: outraEquipeId,
+      });
+      const persistida = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeSemEquipeId },
+      });
+      expect(persistida.equipeId).toBe(outraEquipeId);
+    });
+
+    it(`/${principal}/:id (PATCH) - 200 | omissão de equipeId preserva a equipe atual`, async () => {
+      const response = await request(app.getHttpServer())
+        .patch(`/${principal}/${comunidadeSemEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ quantidadeMembros: 12 });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.equipeQueLevaComunidade).toMatchObject({
+        id: outraEquipeId,
+      });
+      const persistida = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeSemEquipeId },
+      });
+      expect(persistida.equipeId).toBe(outraEquipeId);
+    });
+
+    it(`/${principal}/:id (PATCH) - 200 | equipeId null limpa a equipe atual e retorna nulo`, async () => {
+      const response = await request(app.getHttpServer())
+        .patch(`/${principal}/${comunidadeSemEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ equipeId: null });
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.equipeQueLevaComunidade).toBeNull();
+      const persistida = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeSemEquipeId },
+      });
+      expect(persistida.equipeId).toBeNull();
+    });
+
+    it(`/${principal}/:id (PATCH) - 404 | não altera comunidade com equipe inexistente`, async () => {
+      const antes = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      const response = await request(app.getHttpServer())
+        .patch(`/${principal}/${comunidadeComEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ equipeId: 999999999 });
+
+      expect(response.status).toBe(404);
+      const depois = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(depois.equipeId).toBe(antes.equipeId);
+    });
+
+    it.each([0, -1, 1.5, 'abc'])(
+      `/${principal}/:id (PATCH) - 400 | rejeita equipeId inválido (%s)`,
+      async (valor) => {
+        const response = await request(app.getHttpServer())
+          .patch(`/${principal}/${comunidadeComEquipeId}`)
+          .set('Authorization', `Bearer ${tokenAdmin}`)
+          .send({ equipeId: valor });
+
+        expect(response.status).toBe(400);
+      },
+    );
+
+    it(`/${principal}/:id (PATCH) - 403 | não altera equipe de comunidade fora do escopo`, async () => {
+      const comunidadeFora = await prisma.comunidade.findFirstOrThrow({
+        where: { paroquiaId: paroquiaForaDoEscopo },
+      });
+      const response = await request(app.getHttpServer())
+        .patch(`/${principal}/${comunidadeFora.id}`)
+        .set('Authorization', `Bearer ${tokenSecretariaCnc}`)
+        .send({ equipeId });
+
+      expect(response.status).toBe(403);
+      const depois = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeFora.id },
+      });
+      expect(depois.equipeId).not.toBe(equipeId);
+    });
+
+    it('etapas com equipe histórica não alteram a equipe atual da comunidade', async () => {
+      const etapa = await prisma.etapa.findFirstOrThrow();
+      await request(app.getHttpServer())
+        .patch(`/${principal}/${comunidadeComEquipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ equipeId })
+        .expect(200);
+
+      const criada = await request(app.getHttpServer())
+        .post(`/${principal}/${comunidadeComEquipeId}/etapa`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ etapaId: etapa.id, equipeId: outraEquipeId });
+
+      expect(criada.status).toBe(201);
+      etapasCriadas.push(criada.body.data.id);
+      expect(criada.body.data.equipeId).toBe(outraEquipeId);
+
+      let comunidade = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(comunidade.equipeId).toBe(equipeId);
+
+      const editada = await request(app.getHttpServer())
+        .patch(
+          `/${principal}/${comunidadeComEquipeId}/etapa/${criada.body.data.id}`,
+        )
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ etapaId: etapa.id, equipeId: null, observacao: 'Histórica' });
+
+      expect(editada.status).toBe(200);
+      comunidade = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(comunidade.equipeId).toBe(equipeId);
+
+      const semEquipe = await request(app.getHttpServer())
+        .post(`/${principal}/${comunidadeComEquipeId}/etapa`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ etapaId: etapa.id });
+
+      expect(semEquipe.status).toBe(201);
+      etapasCriadas.push(semEquipe.body.data.id);
+      comunidade = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(comunidade.equipeId).toBe(equipeId);
+
+      await request(app.getHttpServer())
+        .delete(
+          `/${principal}/${comunidadeComEquipeId}/etapa/${criada.body.data.id}`,
+        )
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .expect(200);
+      comunidade = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(comunidade.equipeId).toBe(equipeId);
+    });
+
+    it(`/${principal} (GET) - 200 | comunidade vinculada permanece intacta após DELETE /equipe bloqueado`, async () => {
+      const response = await request(app.getHttpServer())
+        .delete(`/equipe/${equipeId}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(response.status).toBe(409);
+      expect(response.body.error).toBe('Conflict');
+      expect(response.body.statusCode).toBe(409);
+
+      const comunidade = await prisma.comunidade.findUniqueOrThrow({
+        where: { id: comunidadeComEquipeId },
+      });
+      expect(comunidade.equipeId).toBe(equipeId);
+      const equipe = await prisma.equipe.findUnique({
+        where: { id: equipeId },
+      });
+      expect(equipe).not.toBeNull();
+    });
+  });
 });

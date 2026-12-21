@@ -11,6 +11,11 @@ export class CreateEtapaDto {
   @IsPositive()
   etapaId: number;
 
+  /**
+   * Equipe de catequistas que conduziu esta etapa (registro histórico
+   * opcional). Não define nem altera a equipe atual da comunidade
+   * (`comunidade.equipeId`).
+   */
   @IsNumber()
   @IsPositive()
   @IsOptional()

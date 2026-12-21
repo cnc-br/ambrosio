@@ -8,7 +8,7 @@ Define quem pode criar, editar e excluir equipes, quais pessoas podem compor uma
 
 ### Requirement: Gestão de equipes restrita a SECRETARIA_CNC e ADMIN
 
-O sistema SHALL permitir criar equipes apenas aos perfis `SECRETARIA_CNC` e `ADMIN`; os demais perfis SHALL receber 403. Editar e excluir SHALL exigir que todas as paróquias atuais da equipe estejam nas regiões do usuário, exceto para `ADMIN`, que SHALL ser irrestrito; equipe fora do escopo SHALL receber 403 e equipe inexistente SHALL receber 404. `DELETE /equipe/:id` SHALL remover a equipe e todos os seus vínculos em `equipePessoa` e `equipeParoquia`.
+O sistema SHALL restringir a criação de equipes a `SECRETARIA_CNC` e `ADMIN`; os demais perfis SHALL receber 403. Editar e excluir SHALL exigir que todas as paróquias atuais da equipe estejam nas regiões do usuário; `ADMIN` é irrestrito, e equipe fora do escopo ou inexistente SHALL receber 403 ou 404, respectivamente. `DELETE /equipe/:id` SHALL remover a equipe e seus vínculos, salvo quando houver comunidade vinculada, que SHALL ser bloqueado com `409 Conflict`.
 
 #### Scenario: SECRETARIA_CNC cria equipe
 
@@ -22,8 +22,18 @@ O sistema SHALL permitir criar equipes apenas aos perfis `SECRETARIA_CNC` e `ADM
 
 #### Scenario: SECRETARIA_CNC exclui equipe
 
-- **WHEN** um usuário `SECRETARIA_CNC` autenticado envia `DELETE /equipe/:id` para uma equipe cujas paróquias pertencem às suas regiões
+- **WHEN** um usuário `SECRETARIA_CNC` autenticado envia `DELETE /equipe/:id` para uma equipe cujas paróquias pertencem às suas regiões e que não está vinculada a nenhuma comunidade
 - **THEN** o sistema responde 200, a equipe é removida e seus vínculos em `equipePessoa` e `equipeParoquia` são removidos
+
+#### Scenario: Equipe vinculada a comunidade não pode ser excluída
+
+- **WHEN** um usuário com permissão de exclusão envia `DELETE /equipe/:id` para uma equipe que é a equipe atual (`comunidade.equipeId`) de ao menos uma comunidade
+- **THEN** o sistema responde 409 com `error` `Conflict` e `statusCode` 409, sem remover a equipe nem seus vínculos em `equipePessoa` e `equipeParoquia`
+
+#### Scenario: Equipe deixa de estar vinculada e pode ser excluída
+
+- **WHEN** a comunidade que referenciava a equipe é atualizada com outro `equipeId` ou `equipeId: null` e então um usuário com permissão envia `DELETE /equipe/:id`
+- **THEN** o sistema responde 200 e remove a equipe e seus vínculos
 
 #### Scenario: SECRETARIA_CNC tenta editar equipe de outra região
 
@@ -38,7 +48,7 @@ O sistema SHALL permitir criar equipes apenas aos perfis `SECRETARIA_CNC` e `ADM
 #### Scenario: ADMIN gerencia equipes sem restrição
 
 - **WHEN** um usuário `ADMIN` autenticado cria, edita ou exclui uma equipe
-- **THEN** o sistema processa a operação sem restrição de papel nem de região
+- **THEN** o sistema processa a operação sem restrição de papel nem de região, mantendo o bloqueio de exclusão quando houver comunidade vinculada
 
 #### Scenario: SECRETARIA_PAROQUIA tenta criar equipe
 
